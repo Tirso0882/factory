@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/Tirso0882/factory/compare/v0.1.4...v0.1.5) (2026-11-28)
+
+
+### Features
+
+* **in-progress:** label what the factory is working on with factory:in-progress ([#32](https://github.com/Tirso0882/factory/issues/32)) ([3796798](https://github.com/Tirso0882/factory/commit/3796798bb35c62be9b5998033729c808cdf0a490))
+
 ## [0.1.4](https://github.com/Tirso0882/factory/compare/v0.1.3...v0.1.4) (2026-11-28)
 
 
