@@ -14,7 +14,7 @@ import { join } from "node:path"
 import ts from "typescript"
 
 /** Where the report lives, relative to the project. */
-export const REPORT_FOLDER = "api"
+const REPORT_FOLDER = "api"
 const REPORT_NAME = "factory"
 
 export type ApiReportResult = { ok: true } | { ok: false; message: string }
@@ -34,7 +34,8 @@ export async function apiReport(
     if (failure) return { ok: false, message: failure }
 
     const config = ExtractorConfig.prepare({
-      configObjectFullPath: join(folder, "api-extractor.json"),
+      // No api-extractor.json: the config is all here.
+      configObjectFullPath: undefined,
       packageJsonFullPath: join(folder, "package.json"),
       configObject: {
         projectFolder: folder,
