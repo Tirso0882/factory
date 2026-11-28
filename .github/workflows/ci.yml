@@ -59,6 +59,17 @@ jobs:
       - uses: ./.github/actions/setup
       - run: npm run format:check
 
+  api:
+    name: api
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run api:check
+
   # `factory check --quick` on this repo's config, inside the host's real
   # sandbox: bwrap on Linux, seatbelt on macOS. No agent runs, so no token or
   # secret is needed. A sandbox that can't start fails the check; nothing
@@ -109,8 +120,9 @@ jobs:
           echo decoy > ~/.config/gh/hosts.yml
           echo "DECOY_SECRET=decoy-repo-secret-must-not-leak" > .env
       # The log names the sandbox the factory picked: make sure it's the one
-      # this job is for (the check fails if it can't start). An explicit `shell: bash` adds pipefail, without which tee's
-      # exit status would hide a failed check.
+      # this job is for (the check fails if it can't start). An explicit
+      # `shell: bash` adds pipefail, without which tee's exit status would
+      # hide a failed check.
       - name: factory check --quick
         shell: bash
         run: |

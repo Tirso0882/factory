@@ -2,6 +2,8 @@
 CHANGELOG.md
 .release-please-manifest.json
 package-lock.json
+# Written by API Extractor (npm run api:report).
+api/
 # What a factory run writes.
 .sandcastle/
 .factory/logs/

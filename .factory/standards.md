@@ -44,5 +44,10 @@ the code around the change.
   `ci:`, `build:`, `chore:`): release-please builds the changelog and the
   version from them. A breaking change
   to the config bumps the minor version before 1.0.
+- `api/factory.api.md` is the public config API, what `index.mts` exports,
+  written by `npm run api:report` and held to the code by `npm run api:check`.
+  The reviewer reads a diff of it that removes or changes a field, export or
+  type as a breaking config change, so the branch needs a `!` or a
+  `BREAKING CHANGE:` footer. Adding an optional field isn't breaking.
 - Never commit `.env` files, tokens, `.factory/logs/` or `.sandcastle/`.
 - Don't edit `CHANGELOG.md` or `.release-please-manifest.json` by hand.

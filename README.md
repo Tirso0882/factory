@@ -68,8 +68,10 @@ Each wave does four things:
 
 - **Update:** merges the base branch into every factory pull request that conflicts with it, with an agent resolving the conflicts.
 - **Address:** takes each factory pull request you labelled `ready-for-agent` back to an agent with your unresolved review comments.
-- **Plan:** lists the open `ready-for-agent` issues you wrote, drops the blocked ones, and picks which can be built side by side.
+- **Plan:** lists the open `ready-for-agent` issues you wrote, drops the blocked ones and those another run is on, and picks which can be built side by side.
 - **Build:** for each ticket, an implementer builds it on `factory/issue-<n>`, a reviewer checks it, a writer drafts the pull request, and the factory waits for CI, handing failures back to the implementer.
+
+A ticket or pull request carries the `factory:in-progress` label while a run works on it, and loses it whatever the outcome. A label added more than `timeouts.ticketMs` ago is stale, so a run that was killed doesn't block its ticket.
 
 Only issues and reviews from the repo's owner are acted on.
 
@@ -112,6 +114,8 @@ npm install
 npm run typecheck   # Type-check
 npm test            # Run tests with node --test
 npm run lint        # Lint with ESLint
+npm run api:check   # Check api/factory.api.md, the public config API
+npm run api:report  # Rewrite it after changing what index.mts exports
 ```
 
 The factory builds its own tickets: file an issue here, label it `ready-for-agent`, and run `factory`. Releases are cut by release-please and published to npm by CI.
