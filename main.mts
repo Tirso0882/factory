@@ -9,8 +9,10 @@
 //              or answers them in the pull request's sandbox; the host pushes,
 //              posts its replies, removes the label and waits for CI.
 //   Plan       The host lists the open `ready-for-agent` issues you wrote and
-//              drops any with an open blocker or an open factory pull request.
-//              A planner picks the ones that can be built side by side.
+//              drops any with an open blocker, an open factory pull request or
+//              another run's `factory:in-progress` label (stale after
+//              `timeouts.ticketMs`). A planner picks the ones that can be
+//              built side by side.
 //   Implement  Each issue gets a sandbox (the host's own: bwrap or seatbelt)
 //              on `factory/issue-<n>`, branched from origin/main. The
 //              implementer builds it and the reviewer checks it against the
@@ -21,6 +23,9 @@
 //   CI         The host waits for the checks on the pushed commit. On a failure
 //              the implementer gets the failing log, up to `limits.maxCiFixes`
 //              times.
+//
+// A ticket or pull request carries `factory:in-progress` while a run works on
+// it, and loses it on every outcome.
 //
 // Nothing merges by itself: you merge the pull requests, and a later run picks
 // up what they unblock. A ticket the factory can't finish is relabelled
@@ -267,7 +272,7 @@ export const runFactory = async (
       }
       if (stop.signal.aborted) break
 
-      const candidates = loadTickets(names, done, onlyIssues)
+      const candidates = loadTickets(factory, done, onlyIssues)
       if (candidates.length === 0) {
         console.log("No open, unblocked tickets. Exiting.")
         break

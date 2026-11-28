@@ -46,6 +46,8 @@ export type Names = {
   readyLabel: string
   humanLabel: string
   prLabel: string
+  /** On a ticket or pull request while a run works on it. */
+  inProgressLabel: string
   /** A ticket's branch is this plus its issue number. */
   branchPrefix: string
   plannerBranch: string
@@ -409,6 +411,7 @@ const DEFAULT_NAMES: Names = {
   readyLabel: "ready-for-agent",
   humanLabel: "ready-for-human",
   prLabel: "factory",
+  inProgressLabel: "factory:in-progress",
   branchPrefix: "factory/issue-",
   plannerBranch: "factory/planner",
   preflightBranch: "factory/preflight",

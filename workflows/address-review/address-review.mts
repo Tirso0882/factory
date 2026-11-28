@@ -22,7 +22,9 @@ import {
   isAuthFailure,
 } from "../../shared/failures.mts"
 import {
+  clearInProgress,
   commentOnPullRequest,
+  markInProgress,
   readFeedback,
   removeReadyLabel,
   replyToReviewComment,
@@ -201,7 +203,8 @@ export type AddressOutcome =
 /**
  * Address your review of pull request `pr` in sandbox `slot`. `stop` is the
  * whole run's: an agent that can't log in stops it. The label comes off when
- * it's done or failed; an interrupted one keeps it for the next run.
+ * it's done or failed; an interrupted one keeps it for the next run. The
+ * in-progress label is on it while it runs, whatever the outcome.
  */
 export const addressPullRequest = async (
   factory: ResolvedFactory,
@@ -213,6 +216,7 @@ export const addressPullRequest = async (
   const signal = AbortSignal.any([stop.signal, deadline])
   const progress = { labelRemoved: false }
   try {
+    markInProgress(factory.names, pr.number)
     const result = await addressReview(factory, pr, slot, signal, progress)
     if (result !== "nothing to do") return { status: "addressed", ...result }
     // The label first: a comment that fails is better than one posted twice.
@@ -250,5 +254,7 @@ export const addressPullRequest = async (
       console.error(`  Couldn't comment on PR #${pr.number}:`, commentError)
     }
     return { status: "failed", reason }
+  } finally {
+    clearInProgress(factory.names, pr.number)
   }
 }
