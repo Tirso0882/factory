@@ -66,12 +66,44 @@ export const onHost = <T,>(what: string, run: () => T) => {
   }
 }
 
-// The branch belongs to the factory. The lease still refuses to overwrite a
-// commit someone else pushed to it.
-export const push = (branch: string) =>
-  onHost(`Pushing ${branch}`, () =>
-    git("push", "--force-with-lease", "origin", `${branch}:${branch}`)
+/** The commit `branch` is at on GitHub, or "" when GitHub has no such branch. */
+export const remoteHead = (branch: string) =>
+  onHost(
+    `Reading ${branch} on GitHub`,
+    () => git("ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0]!
   )
+
+/**
+ * Push `branch` over `onGitHub`, the commit it was at on GitHub when the run
+ * started ("" for none). The branch belongs to the factory, but the lease
+ * refuses to overwrite a commit someone else pushed during the run. It is
+ * pinned to that commit, not to origin/<branch>, which any `git fetch` in this
+ * clone moves on to theirs.
+ */
+export const push = (branch: string, onGitHub: string) => {
+  try {
+    onHost(`Pushing ${branch}`, () =>
+      git(
+        "push",
+        `--force-with-lease=refs/heads/${branch}:${onGitHub}`,
+        "origin",
+        `${branch}:${branch}`
+      )
+    )
+  } catch (error) {
+    // git's words for a lease that no longer holds.
+    if (
+      error instanceof HostError &&
+      /\((stale info|fetch first)\)/.test(String(error.cause))
+    ) {
+      throw new HostError(
+        `${branch} changed on GitHub during the run, so the factory didn't overwrite it. The next run starts from what GitHub has.`,
+        { cause: error }
+      )
+    }
+    throw error
+  }
+}
 
 /** Whether commit `ancestor` is in `descendant`'s history. */
 export const isAncestor = (ancestor: string, descendant: string) => {
@@ -85,7 +117,8 @@ export const isAncestor = (ancestor: string, descendant: string) => {
 
 /**
  * Point the local `branch` at its head on GitHub, where a person may have
- * pushed since. It refuses to drop local commits that never reached GitHub.
+ * pushed since; that head, for `push`'s lease. It refuses to drop local
+ * commits that never reached GitHub.
  */
 export const fetchBranch = (branch: string) =>
   onHost(`Fetching ${branch}`, () => {
@@ -103,4 +136,5 @@ export const fetchBranch = (branch: string) =>
       throw new Error(`${branch} has local commits that aren't on GitHub.`)
     }
     git("branch", "--force", branch, remote)
+    return git("rev-parse", remote)
   })

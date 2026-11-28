@@ -114,7 +114,7 @@ const addressReview = async (
   const { feedback, replyTo } = onHost("Reading the review", () =>
     readFeedback(pr.number)
   )
-  fetchBranch(branch)
+  const onGitHub = fetchBranch(branch)
   // So the agent sees CI's answer for the commit it starts from.
   const ci = await checksOn(factory.timeouts, git("rev-parse", branch), signal)
   const todo = whatToAddress(feedback, ci)
@@ -160,7 +160,7 @@ const addressReview = async (
   })
   if (next === "nothing to do") return "nothing to do"
 
-  if (commits > 0) push(branch)
+  if (commits > 0) push(branch, onGitHub)
   onHost("Posting the replies", () => {
     for (const r of replies) {
       replyToReviewComment(pr.number, r.databaseId, r.body)

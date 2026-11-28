@@ -173,7 +173,7 @@ const updateBranch = async (
 ): Promise<HowMerged> => {
   const branch = pr.headRefName
   const { baseRef } = factory.names
-  fetchBranch(branch)
+  const onGitHub = fetchBranch(branch)
   await using box = await sandcastle.createSandbox({
     branch,
     baseBranch: baseRef,
@@ -187,7 +187,7 @@ const updateBranch = async (
       if (git("-C", worktree, "rev-parse", "HEAD") === before) {
         return "already up to date"
       }
-      push(branch)
+      push(branch, onGitHub)
       return "clean"
     }
     progress.conflicts = conflicts
@@ -205,7 +205,7 @@ const updateBranch = async (
     progress.conflicts = again
     await resolveConflicts(factory, box, pr, issue, again, signal)
     checkMerge(baseRef, worktree, before, again)
-    push(branch)
+    push(branch, onGitHub)
     return "resolved"
   } catch (error) {
     // Leave the branch as GitHub has it.
