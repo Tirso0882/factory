@@ -18,8 +18,9 @@ updates:
         update-types: ["version-update:semver-major"]
     groups:
       # Everything but @ai-hero/sandcastle, which gets a pull request of its
-      # own: CI can't run a real sandbox, so each bump is verified by hand with
-      # `factory check` on goods before it merges.
+      # own: CI's sandbox jobs run `factory check` on this repo only, so each
+      # bump is also verified by hand with `factory check` on goods before it
+      # merges.
       minor-and-patch:
         update-types:
           - minor

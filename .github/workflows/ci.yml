@@ -69,3 +69,62 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: npm run api:check
+
+  # `factory check --quick` on this repo's config, inside the host's real
+  # sandbox: bwrap on Linux, seatbelt on macOS. No agent runs, so no token or
+  # secret is needed. A sandbox that can't start fails the check; nothing
+  # skips it.
+  sandbox:
+    name: sandbox-${{ matrix.sandbox }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sandbox: bwrap
+            os: ubuntu-24.04
+          - sandbox: seatbelt
+            os: macos-latest # macOS 14 or later, which seatbelt needs
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      # A host secret the env-leak check must keep out of the sandbox.
+      FACTORY_DECOY_TOKEN: decoy-host-token-must-not-leak
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Ubuntu 24.04's AppArmor blocks the unprivileged user namespaces bwrap
+      # needs; lift that on this throwaway runner. The last line fails here,
+      # outside the factory, if bwrap still can't start.
+      - name: Install Bubblewrap
+        if: matrix.sandbox == 'bwrap'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --ro-bind / / true
+      # What `factory check` needs from a host, and what a sandbox must not
+      # see. An agent env file that declares nothing: the check runs no agent.
+      # A stub of the pr skill the config lists, so its link is checked. And
+      # decoys: a real home's credentials, and a repo .env with a secret.
+      # The paths are the ones shared/agent-env.mts and the security checks
+      # in shared/factory.mts (SECURITY_STEPS) name; change them together.
+      - name: Set up the host
+        run: |
+          mkdir -p ~/.config/factory ~/.claude/skills/pr ~/.ssh ~/.config/gh
+          echo "# factory check runs no agent, so no token" > ~/.config/factory/.env
+          printf -- '---\nname: pr\ndescription: A stub for factory check.\n---\n' > ~/.claude/skills/pr/SKILL.md
+          echo decoy > ~/.claude/CLAUDE.md
+          echo decoy > ~/.ssh/id_decoy
+          echo decoy > ~/.config/gh/hosts.yml
+          echo "DECOY_SECRET=decoy-repo-secret-must-not-leak" > .env
+      # The log names the sandbox the factory picked: make sure it's the one
+      # this job is for (the check fails if it can't start). An explicit
+      # `shell: bash` adds pipefail, without which tee's exit status would
+      # hide a failed check.
+      - name: factory check --quick
+        shell: bash
+        run: |
+          node bin/factory.mjs check --quick | tee "$RUNNER_TEMP/check.log"
+          grep -qx "Sandbox: ${{ matrix.sandbox }}" "$RUNNER_TEMP/check.log"
