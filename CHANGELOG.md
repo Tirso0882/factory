@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/Tirso0882/factory/compare/v0.1.3...v0.1.4) (2026-11-28)
+
+
+### Bug Fixes
+
+* pin the push lease to the commit the run started from ([#25](https://github.com/Tirso0882/factory/issues/25)) ([83c76ae](https://github.com/Tirso0882/factory/commit/83c76ae7090b1e03c8f30343eb9518684a07e4af))
+
 ## [0.1.3](https://github.com/Tirso0882/factory/compare/v0.1.2...v0.1.3) (2026-11-28)
 
 
