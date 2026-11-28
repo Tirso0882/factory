@@ -19,6 +19,7 @@ export default defineFactory({
     { name: "test", command: "npm test" },
     { name: "lint", command: "npm run lint" },
     { name: "format", command: "npm run format:check" },
+    { name: "api", command: "npm run api:check" },
   ],
 
   // npm() skips install scripts. esbuild has one, but tsx runs without it
