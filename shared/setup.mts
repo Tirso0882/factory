@@ -43,12 +43,16 @@ const withDeadline = (command: string, seconds: number) => {
     "if command -v timeout >/dev/null 2>&1; then",
     `  exec timeout --kill-after=${grace} ${seconds} sh -c ${step}`,
     "fi",
-    "set -m 2>/dev/null",
+    // The shell's own messages (job control's notices, as bash 5.2 and 3.2
+    // print them) would land in the step's output: they go nowhere, and the
+    // step keeps the real stderr, kept on fd 3.
+    "exec 3>&2 2>/dev/null",
+    "set -m",
     "start=$(date +%s)",
-    `sh -c ${step} & pid=$!`,
-    `(sleep ${seconds}; ${signal("TERM", "$pid")}; sleep ${grace}; ${signal("KILL", "$pid")}) >/dev/null 2>&1 & watchdog=$!`,
+    `sh -c ${step} 2>&3 3>&- & pid=$!`,
+    `(sleep ${seconds}; ${signal("TERM", "$pid")}; sleep ${grace}; ${signal("KILL", "$pid")}) >/dev/null 2>&1 3>&- & watchdog=$!`,
     "wait $pid; code=$?",
-    `${signal("TERM", "$watchdog")} 2>/dev/null`,
+    signal("TERM", "$watchdog"),
     // Ended by a signal at or past the deadline: the watchdog's.
     `if [ $code -gt 128 ] && [ $(($(date +%s) - start)) -ge ${seconds} ]; then exit ${TIMED_OUT}; fi`,
     "exit $code",
