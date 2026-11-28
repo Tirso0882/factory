@@ -29,7 +29,9 @@
   },
   "scripts": {
     "typecheck": "tsc",
-    "test": "node --test '*.test.mts' 'shared/**/*.test.mts' 'workflows/**/*.test.mts' 'bin/**/*.test.mts'",
+    "test": "node --test '*.test.mts' 'shared/**/*.test.mts' 'workflows/**/*.test.mts' 'bin/**/*.test.mts' 'scripts/**/*.test.mts'",
+    "api:report": "node scripts/api-report.mts",
+    "api:check": "node scripts/api-report.mts --check",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -44,6 +46,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@microsoft/api-extractor": "^7.60.2",
     "@standard-schema/spec": "^1.1.0",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
