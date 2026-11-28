@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/Tirso0882/factory/compare/v0.1.5...v0.1.6) (2026-11-28)
+
+
+### Bug Fixes
+
+* **deps:** upgrade sandcastle to 0.14.1 ([#40](https://github.com/Tirso0882/factory/issues/40)) ([210720c](https://github.com/Tirso0882/factory/commit/210720cd7c4e0f11b7de3b131ec7ee55b3866259))
+
 ## [0.1.5](https://github.com/Tirso0882/factory/compare/v0.1.4...v0.1.5) (2026-11-28)
 
 
