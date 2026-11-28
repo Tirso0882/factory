@@ -16,11 +16,11 @@ A CLI that builds your GitHub issues into pull requests while you're away:
 
 Nothing merges by itself. A ticket the factory can't finish goes to `ready-for-human` with a comment saying why.
 
-It's installed once per machine and works in any repo, Node or not. Each project keeps only a small `.factory/` folder. Agents run in your OS's own sandbox (bwrap on Linux and WSL2, seatbelt on macOS 14+), built on [Sandcastle](https://github.com/mattpocock/sandcastle).
+It's installed once per machine and works in any repo, Node or not. Each project keeps only a small `.factory/` folder. Agents run in your OS's own sandbox (bwrap on Linux and WSL2, seatbelt on macOS 14+), built on [Sandcastle](https://github.com/mattpocock/sandcastle). A sandbox gets an empty home and only the variables you declare, so your repo's `.env` and the credentials in your home never reach an agent.
 
 ## Getting started
 
-You need Node 24+, [`gh`](https://cli.github.com) signed in, a Claude subscription or API key, and Linux, WSL2 or macOS 14+. On Linux, install `bubblewrap`.
+You need Node 24+, [`gh`](https://cli.github.com) signed in, a Claude subscription or API key, and Linux, WSL2 or macOS 14+. On Linux, install `bubblewrap`. Docker is needed only if your config declares `services`.
 
 ```bash
 npm install -g @tirso0882/factory
@@ -34,6 +34,7 @@ claude setup-token   # prints a token
 
 ```dotenv
 CLAUDE_CODE_OAUTH_TOKEN=...
+# or, with an API key: ANTHROPIC_API_KEY=...
 ```
 
 Then, in each project:
@@ -45,7 +46,7 @@ factory preflight         # one tiny agent call: does the token work?
 factory                   # build the ready-for-agent backlog
 ```
 
-`factory init` picks the toolchain from the repo's lockfile and writes a commented config, a coding standards file and editor types. Edit the config, commit `.factory/`, and you're ready.
+`factory init` picks the toolchain from the repo's lockfile and writes a commented config, a coding standards file and editor types, and gitignores what a run writes. Edit the config, commit `.factory/`, and you're ready. The factory creates the labels it uses the first time it needs them.
 
 ## Commands
 
@@ -73,7 +74,13 @@ Each wave does four things:
 
 A ticket or pull request carries the `factory:in-progress` label while a run works on it, and loses it whatever the outcome. A label added more than `timeouts.ticketMs` ago is stale, so a run that was killed doesn't block its ticket.
 
-Only issues and reviews from the repo's owner are acted on.
+Only issues and reviews from the repo's owner are acted on. The pull requests the factory opens carry the `factory` label.
+
+Worktrees branch from `origin/main`, so you can start a run from any branch, even with uncommitted work. If you push to a factory branch during a run, your commit is kept and the ticket waits for the next run. A ticket gets 3 hours (`timeouts.ticketMs`) before it goes to `ready-for-human`. Agent logs are in `.factory/logs/`. Ctrl-C stops the agents and cleans up; a second Ctrl-C quits at once.
+
+## Writing a ticket
+
+The agents read the issue's body, your comments on it and its parent issue's body, so put the context there. To hold a ticket until another is done, mark it as blocked by that issue (the issue's Relationships, in its sidebar). The planner picks it up once the blocker is closed.
 
 ## Configuration
 
@@ -83,7 +90,7 @@ Only issues and reviews from the repo's owner are acted on.
 import { defineFactory, pnpm } from "factory"
 
 export default defineFactory({
-  version: "^0.1.3", // the CLI versions this config works with
+  version: "^0.1.5", // the CLI versions this config works with; init sets it
   toolchains: [pnpm()], // or npm(), uv(): caches, locked installs, health checks
   checks: [
     { name: "lint", command: "pnpm lint" },
@@ -99,13 +106,25 @@ export default defineFactory({
 | `checks`                                           | Quality gates the agents run before committing, and `factory check` runs too |
 | `probes`                                           | Environment health, such as dependencies installed or the database answering |
 | `toolchains`, `mounts`, `setup`                    | What the sandbox needs                                                       |
-| `services`, `env`, `maxSlots`                      | A compose file of test services, and variables per parallel slot             |
+| `services`, `env`, `maxSlots`                      | A Docker Compose file of test services, and variables per parallel slot      |
 | `standards`, `skills`, `instructions`              | Guidance for the agents                                                      |
 | `names`, `models`, `limits`, `timeouts`, `retries` | Labels, branch names, models and limits, to override defaults                |
 
 Project knowledge, such as where tests live and the commit scopes, belongs in the project's `AGENTS.md` or `CLAUDE.md`, which every agent reads. The factory's own [config](./.factory/factory.config.mts) is a working example.
 
+Agents run on Opus 5.5, with Sonnet 5.5 writing pull requests and Haiku 5.5 for preflight; `models` changes any of them.
+
 A project's `.factory/.env` overrides `~/.config/factory/.env`.
+
+In VS Code, keep the editor from watching what a run writes, or each worktree's `node_modules` uses up the system's file watches. In `.vscode/settings.json`:
+
+```jsonc
+"files.watcherExclude": {
+  "**/.sandcastle/**": true,
+  "**/.factory/logs/**": true,
+  "**/.factory/node_modules/**": true
+}
+```
 
 ## Development
 
@@ -114,8 +133,9 @@ npm install
 npm run typecheck   # Type-check
 npm test            # Run tests with node --test
 npm run lint        # Lint with ESLint
+npm run format      # Format with Prettier (format:check only checks)
 npm run api:check   # Check api/factory.api.md, the public config API
 npm run api:report  # Rewrite it after changing what index.mts exports
 ```
 
-The factory builds its own tickets: file an issue here, label it `ready-for-agent`, and run `factory`. Releases are cut by release-please and published to npm by CI.
+The factory builds its own tickets: file an issue here, label it `ready-for-agent`, and run `factory`. CI also runs `factory check --quick` in the real sandbox, on bwrap and seatbelt. Releases are cut by release-please and published to npm by CI.
