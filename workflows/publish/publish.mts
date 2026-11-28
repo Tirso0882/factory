@@ -14,12 +14,16 @@ import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
 import { REPO, host, onHost, push } from "../../shared/host.mts"
 
-/** Write, push and open the pull request; its URL. */
+/**
+ * Write, push and open the pull request; its URL. `onGitHub` is the commit the
+ * branch was at on GitHub when the run started ("" for none).
+ */
 export const publish = async (
   factory: ResolvedFactory,
   box: Sandbox,
   ticket: Ticket,
   review: string,
+  onGitHub: string,
   signal: AbortSignal
 ) => {
   const label = `#${ticket.number}`
@@ -52,7 +56,7 @@ export const publish = async (
     )
   }
 
-  push(ticket.branch)
+  push(ticket.branch, onGitHub)
   const pullRequest = onHost("Opening the pull request", () =>
     host(
       "gh",

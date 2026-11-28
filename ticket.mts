@@ -12,7 +12,12 @@ import {
 } from "./shared/failures.mts"
 import { handToHuman } from "./shared/github.mts"
 import type { Ticket } from "./shared/tickets.mts"
-import { HostError, discardWorktree, isAheadOfBase } from "./shared/host.mts"
+import {
+  HostError,
+  discardWorktree,
+  isAheadOfBase,
+  remoteHead,
+} from "./shared/host.mts"
 import {
   NO_CI_FAILURE,
   implement,
@@ -29,6 +34,9 @@ const buildTicket = async (
   progress: { pullRequest?: string }
 ): Promise<string> => {
   discardWorktree(ticket.branch)
+  // Where GitHub has the branch now, so no push overwrites what a person
+  // pushes to it during the run.
+  const onGitHub = remoteHead(ticket.branch)
   await using box = await sandcastle.createSandbox({
     branch: ticket.branch,
     baseBranch: factory.names.baseRef,
@@ -49,7 +57,14 @@ const buildTicket = async (
   }
 
   const report = await review(factory, box, ticket, signal)
-  const pullRequest = await publish(factory, box, ticket, report, signal)
+  const pullRequest = await publish(
+    factory,
+    box,
+    ticket,
+    report,
+    onGitHub,
+    signal
+  )
   progress.pullRequest = pullRequest
 
   await untilCiPasses(factory, box, ticket, signal)

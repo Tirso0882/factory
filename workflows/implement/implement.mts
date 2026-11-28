@@ -79,6 +79,6 @@ export const untilCiPasses = async (
         "CI failed, and the implementer committed no fix."
       )
     }
-    push(ticket.branch)
+    push(ticket.branch, sha)
   }
 }
