@@ -1,5 +1,9 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { execFile, execFileSync } from "node:child_process"
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { after, describe, it } from "node:test"
 import { SandboxSetupError, runSetupSteps } from "./setup.mts"
 
 type Exec = { exitCode: number; stdout?: string; stderr?: string }
@@ -18,17 +22,121 @@ const fakeBox = (answers: Record<string, Exec> = {}) => {
   }
 }
 
+const scratch = mkdtempSync(join(tmpdir(), "setup-test-"))
+after(() => rmSync(scratch, { recursive: true, force: true }))
+
+/** A PATH that has the tools the steps use but no `timeout`, as on macOS. */
+const noTimeout = join(scratch, "bin")
+execFileSync("mkdir", ["-p", noTimeout])
+for (const tool of ["sh", "bash", "date", "sleep", "touch"]) {
+  const real = execFileSync("sh", ["-c", `command -v ${tool}`], {
+    encoding: "utf8",
+  }).trim()
+  symlinkSync(real, join(noTimeout, tool))
+}
+
+/** A sandbox that runs each command in a real `shell`, with `path`. */
+const shellBox = (shell: string, path = process.env["PATH"] ?? "") => ({
+  exec: (command: string) =>
+    new Promise<{ exitCode: number; stdout: string; stderr: string }>(
+      (resolve) => {
+        execFile(
+          shell,
+          ["-c", command],
+          { env: { ...process.env, PATH: path, STEP_VALUE: "from env" } },
+          (error, stdout, stderr) =>
+            resolve({
+              exitCode: error === null ? 0 : Number(error.code),
+              stdout,
+              stderr,
+            })
+        )
+      }
+    ),
+})
+
+/** Linux's coreutils `timeout`, and the watchdog where there's none, under
+ *  bash: macOS's sh. */
+const deadlineBoxes = () => [
+  { host: "with timeout", box: shellBox("sh") },
+  { host: "without timeout, bash", box: shellBox("bash", noTimeout) },
+]
+
+/** Those, and the watchdog under a shell with no job control (dash, which is
+ *  Ubuntu's sh): it can't end what a step started, but runs the step. */
+const realBoxes = () => [
+  ...deadlineBoxes(),
+  { host: "without timeout, sh", box: shellBox("sh", noTimeout) },
+]
+
 describe("runSetupSteps", () => {
-  it("runs each step under timeout, quoted for sh", async () => {
-    const box = fakeBox()
-    await runSetupSteps(box, [
-      { command: "pnpm install", timeoutSeconds: 600 },
-      { command: "ln -sfn '/a b' \"$HOME/x\"" },
-    ])
-    assert.deepEqual(box.calls, [
-      "timeout --kill-after=30 600 sh -c 'pnpm install'",
-      `timeout --kill-after=30 120 sh -c 'ln -sfn '\\''/a b'\\'' "$HOME/x"'`,
-    ])
+  it("runs each step as sh would, its quotes and variables intact", async () => {
+    await Promise.all(
+      realBoxes().map(({ host, box }) =>
+        assert.rejects(
+          runSetupSteps(box, [
+            { command: `printf '%s|' 'a b' "$STEP_VALUE"; exit 3` },
+          ]),
+          (error: Error) => {
+            assert.equal(
+              error.message,
+              [
+                `Sandbox setup failed: \`printf '%s|' 'a b' "$STEP_VALUE"; exit 3\` exited 3.`,
+                `--- printf '%s|' 'a b' "$STEP_VALUE"; exit 3`,
+                "a b|from env|",
+              ].join("\n"),
+              host
+            )
+            return true
+          }
+        )
+      )
+    )
+  })
+
+  it("passes a step that succeeds, on every host", async () => {
+    await Promise.all(
+      realBoxes().map(({ box }) =>
+        runSetupSteps(box, [{ command: "test 1 = 1", timeoutSeconds: 5 }])
+      )
+    )
+  })
+
+  it("ends a step at its deadline and says it timed out", async () => {
+    await Promise.all(
+      deadlineBoxes().map(({ host, box }) =>
+        assert.rejects(
+          runSetupSteps(box, [{ command: "sleep 9", timeoutSeconds: 1 }]),
+          (error: Error) => {
+            assert.equal(
+              error.message.split("\n")[0],
+              "Sandbox setup failed: `sleep 9` timed out after 1s.",
+              host
+            )
+            return true
+          }
+        )
+      )
+    )
+  })
+
+  it("ends what a timed-out step started too", async () => {
+    await Promise.all(
+      deadlineBoxes().map(async ({ host, box }, i) => {
+        const marker = join(scratch, `child-${i}`)
+        await assert.rejects(
+          runSetupSteps(box, [
+            {
+              command: `(sleep 2; touch '${marker}') & wait`,
+              timeoutSeconds: 1,
+            },
+          ]),
+          /timed out after 1s/
+        )
+        await new Promise((resolve) => setTimeout(resolve, 2500))
+        assert.equal(existsSync(marker), false, host)
+      })
+    )
   })
 
   it("throws naming every failed step, after running all of them", async () => {
