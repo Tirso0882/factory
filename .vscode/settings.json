@@ -1,0 +1,10 @@
+{
+  // What a factory run writes: its worktrees (each a full checkout with its
+  // own node_modules), its logs and the config's editor-types link. Watching
+  // them exhausts the system's inotify watches.
+  "files.watcherExclude": {
+    "**/.sandcastle/**": true,
+    "**/.factory/logs/**": true,
+    "**/.factory/node_modules/**": true
+  }
+}
