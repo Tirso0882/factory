@@ -62,12 +62,12 @@ const withDeadline = (command: string, seconds: number) => {
 /**
  * Run the setup steps in the sandbox, side by side, and throw if any fails.
  *
- * Sandcastle 0.14's `createSandbox()` ignores an `onSandboxReady` hook's exit
- * code and its `timeoutMs`, so a failed install would hand the agent a broken
- * worktree. The steps run here instead, each under a deadline of its own
- * (`withDeadline`) because `exec()` takes none. Once a release has the fix
- * (its changeset is reject-failed-ready-hooks), they can go back to being
- * hooks.
+ * Not `onSandboxReady` hooks: Sandcastle 0.14.1's `createSandbox()` rejects
+ * when a hook fails, but it still ignores the hook's `timeoutMs`
+ * (mattpocock/sandcastle#907), so a hung install would hold the sandbox until
+ * the ticket's own limit. The steps run here instead, each under a deadline of
+ * its own (`withDeadline`) because `exec()` takes none. Once a release honours
+ * `timeoutMs`, they can go back to being hooks.
  */
 export const runSetupSteps = async (
   box: Pick<Sandbox, "exec">,
