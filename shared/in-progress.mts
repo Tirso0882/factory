@@ -58,7 +58,8 @@ const minutesAgo = (since: number, now: number) => {
   return minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`
 }
 
-/** What the run's output says of a ticket that isn't free. */
+/** What the run's output says of a ticket that isn't free: skipped, or taken
+ *  over from a stale label. */
 export const claimNote = (
   { names, timeouts }: ResolvedFactory,
   claim: Exclude<Claim, { status: "free" }>,
@@ -66,7 +67,7 @@ export const claimNote = (
 ) => {
   const label = names.inProgressLabel
   if (claim.status === "taken") {
-    return `a factory run is on it: labelled ${label} ${minutesAgo(claim.since, now)}`
+    return `skipped: another factory run is on it, labelled ${label} ${minutesAgo(claim.since, now)}`
   }
   const age =
     claim.since === undefined

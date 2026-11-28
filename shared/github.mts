@@ -362,9 +362,7 @@ export const loadTickets = (
       const claim = claimOn(factory, labels, labelEvents(issue.number), now)
       if (claim.status !== "free") {
         // Always said: another run, or a stale label, is news.
-        console.warn(
-          `  #${issue.number} ${claim.status === "taken" ? "skipped: " : ""}${claimNote(factory, claim, now)}.`
-        )
+        console.warn(`  #${issue.number} ${claimNote(factory, claim, now)}.`)
         if (claim.status === "taken") continue
       }
     }

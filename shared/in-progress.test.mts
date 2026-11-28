@@ -79,10 +79,10 @@ describe("claimOn", () => {
 })
 
 describe("claimNote", () => {
-  it("says a taken ticket is being worked on, and since when", () => {
+  it("says it skipped a taken ticket, and since when a run is on it", () => {
     assert.equal(
       claimNote(factory, { status: "taken", since: NOW - 5 * 60_000 }, NOW),
-      "a factory run is on it: labelled factory:in-progress 5 minutes ago"
+      "skipped: another factory run is on it, labelled factory:in-progress 5 minutes ago"
     )
   })
 
