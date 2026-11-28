@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, before, describe, it } from "node:test"
@@ -10,6 +10,9 @@ import { apiReport } from "./api-report.mts"
 const config = `export interface Config {
   name: string
   retries?: number
+  output?: Buffer
+  // How a declaration names a package's type it infers.
+  version?: import("semver").SemVer
 }
 
 export const LOCKFILE = "package-lock.json"
@@ -31,7 +34,7 @@ async function project(): Promise<string> {
         strict: true,
         noEmit: true,
         allowImportingTsExtensions: true,
-        types: [],
+        types: ["node"],
       },
       include: ["*.mts"],
     })
@@ -45,6 +48,11 @@ async function project(): Promise<string> {
     `// The public API.\nexport { define } from "./config.mts"\nexport type { Config } from "./config.mts"\n`
   )
   await writeFile(join(folder, "config.mts"), config)
+  // The factory's own dependencies, so a type can come from Node or a package.
+  await symlink(
+    join(import.meta.dirname, "..", "node_modules"),
+    join(folder, "node_modules")
+  )
   return folder
 }
 
@@ -52,7 +60,7 @@ describe("apiReport", () => {
   let folder: string
   before(async () => {
     folder = await project()
-    await apiReport(folder, { check: false })
+    assert.deepEqual(await apiReport(folder, { check: false }), { ok: true })
   })
   after(() => rm(folder, { recursive: true, force: true }))
 
@@ -60,6 +68,8 @@ describe("apiReport", () => {
     const report = await readFile(join(folder, "api/factory.api.md"), "utf8")
     assert.match(report, /export interface Config \{/)
     assert.match(report, /retries\?: number;/)
+    assert.match(report, /output\?: Buffer;/)
+    assert.match(report, /import \{ SemVer \} from 'semver';/)
     assert.match(report, /export function define\(config: Config\): Config;/)
     assert.doesNotMatch(report, /LOCKFILE/)
   })

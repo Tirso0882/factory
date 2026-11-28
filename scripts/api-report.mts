@@ -41,16 +41,12 @@ export async function apiReport(
         mainEntryPointFilePath: join(declarations, "index.d.mts"),
         newlineKind: "lf",
         compiler: {
+          // The project's compiler options, such as the Node types, on the
+          // declarations alone rather than the sources.
           overrideTsconfig: {
-            compilerOptions: {
-              target: "ES2023",
-              module: "NodeNext",
-              moduleResolution: "NodeNext",
-              types: [],
-              strict: true,
-              skipLibCheck: true,
-            },
+            extends: join(folder, "tsconfig.json"),
             files: [join(declarations, "index.d.mts")],
+            include: [],
           },
         },
         apiReport: {
