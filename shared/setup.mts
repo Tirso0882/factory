@@ -8,6 +8,14 @@ export type SetupStep = { command: string; timeoutSeconds?: number }
 const DEFAULT_SETUP_TIMEOUT_SECONDS = 120
 const MAX_SETUP_OUTPUT_LINES = 30
 
+/** How long a step gets to exit after its deadline's TERM, before KILL. */
+const KILL_GRACE_SECONDS = 30
+
+/** What a step under a deadline exits with when the deadline ended it:
+ *  coreutils' `timeout` uses 124, and the watchdog below does too. */
+const TIMED_OUT = 124
+const KILLED = 137
+
 /** A setup step failed: the sandbox isn't fit for an agent. */
 export class SandboxSetupError extends Error {}
 
@@ -15,13 +23,51 @@ export class SandboxSetupError extends Error {}
 export const shellQuote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
 /**
+ * `command` as a script for `sh` that ends it after `seconds`: TERM, then
+ * KILL after the grace, exiting 124 if the deadline ended it.
+ *
+ * Linux has coreutils' `timeout`; macOS has none, so there a watchdog does
+ * its work. With job control (`set -m`; macOS's sh is bash) the step gets a
+ * process group of its own, so the signals reach what it started, as
+ * `timeout`'s do. A shell without it (dash) can signal only the step's own
+ * shell, and what that started runs on, holding `exec()` open until it ends;
+ * no supported host has such a shell and no `timeout`.
+ */
+const withDeadline = (command: string, seconds: number) => {
+  const step = shellQuote(command)
+  const grace = KILL_GRACE_SECONDS
+  // `-$pid` signals the group; it fails where there's none.
+  const signal = (name: string, pid: string) =>
+    `{ kill -${name} -${pid} 2>/dev/null || kill -${name} ${pid}; }`
+  return [
+    "if command -v timeout >/dev/null 2>&1; then",
+    `  exec timeout --kill-after=${grace} ${seconds} sh -c ${step}`,
+    "fi",
+    // The shell's own messages (job control's notices, as bash 5.2 and 3.2
+    // print them) would land in the step's output: they go nowhere, and the
+    // step keeps the real stderr, kept on fd 3.
+    "exec 3>&2 2>/dev/null",
+    "set -m",
+    "start=$(date +%s)",
+    `sh -c ${step} 2>&3 3>&- & pid=$!`,
+    `(sleep ${seconds}; ${signal("TERM", "$pid")}; sleep ${grace}; ${signal("KILL", "$pid")}) >/dev/null 2>&1 3>&- & watchdog=$!`,
+    "wait $pid; code=$?",
+    signal("TERM", "$watchdog"),
+    // Ended by a signal at or past the deadline: the watchdog's.
+    `if [ $code -gt 128 ] && [ $(($(date +%s) - start)) -ge ${seconds} ]; then exit ${TIMED_OUT}; fi`,
+    "exit $code",
+  ].join("\n")
+}
+
+/**
  * Run the setup steps in the sandbox, side by side, and throw if any fails.
  *
  * Sandcastle 0.14's `createSandbox()` ignores an `onSandboxReady` hook's exit
  * code and its `timeoutMs`, so a failed install would hand the agent a broken
- * worktree. The steps run here instead, each under coreutils' `timeout`
- * because `exec()` takes no deadline. Once a release has the fix (its
- * changeset is reject-failed-ready-hooks), they can go back to being hooks.
+ * worktree. The steps run here instead, each under a deadline of its own
+ * (`withDeadline`) because `exec()` takes none. Once a release has the fix
+ * (its changeset is reject-failed-ready-hooks), they can go back to being
+ * hooks.
  */
 export const runSetupSteps = async (
   box: Pick<Sandbox, "exec">,
@@ -30,9 +76,7 @@ export const runSetupSteps = async (
   const results = await Promise.all(
     steps.map(async (step) => {
       const seconds = step.timeoutSeconds ?? DEFAULT_SETUP_TIMEOUT_SECONDS
-      const result = await box.exec(
-        `timeout --kill-after=30 ${seconds} sh -c ${shellQuote(step.command)}`
-      )
+      const result = await box.exec(withDeadline(step.command, seconds))
       return { step, seconds, result }
     })
   )
@@ -40,8 +84,8 @@ export const runSetupSteps = async (
   if (failed.length === 0) return
   const summary = failed
     .map(({ step, seconds, result }) =>
-      // 124 is timeout's own exit code; 137 is its SIGKILL after the grace.
-      result.exitCode === 124 || result.exitCode === 137
+      // KILL after the grace leaves 137.
+      result.exitCode === TIMED_OUT || result.exitCode === KILLED
         ? `\`${step.command}\` timed out after ${seconds}s`
         : `\`${step.command}\` exited ${result.exitCode}`
     )
