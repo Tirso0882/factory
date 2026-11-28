@@ -202,8 +202,8 @@ export type AddressOutcome =
 
 /**
  * Address your review of pull request `pr` in sandbox `slot`. `stop` is the
- * whole run's: an agent that can't log in stops it. The label comes off when
- * it's done or failed; an interrupted one keeps it for the next run. The
+ * whole run's: an agent that can't log in stops it. The ready label comes off
+ * when it's done or failed; an interrupted one keeps it for the next run. The
  * in-progress label is on it while it runs, whatever the outcome.
  */
 export const addressPullRequest = async (
