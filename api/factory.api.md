@@ -99,6 +99,7 @@ export type Names = {
     readyLabel: string;
     humanLabel: string;
     prLabel: string;
+    inProgressLabel: string;
     branchPrefix: string;
     plannerBranch: string;
     preflightBranch: string;

@@ -30,6 +30,7 @@ describe("resolveFactory", () => {
       readyLabel: "ready-for-agent",
       humanLabel: "ready-for-human",
       prLabel: "factory",
+      inProgressLabel: "factory:in-progress",
       branchPrefix: "factory/issue-",
       plannerBranch: "factory/planner",
       preflightBranch: "factory/preflight",

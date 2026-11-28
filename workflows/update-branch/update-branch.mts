@@ -22,7 +22,12 @@ import {
   isApiTrouble,
   isAuthFailure,
 } from "../../shared/failures.mts"
-import { commentOnPullRequest, ticketForBranch } from "../../shared/github.mts"
+import {
+  clearInProgress,
+  commentOnPullRequest,
+  markInProgress,
+  ticketForBranch,
+} from "../../shared/github.mts"
 import {
   HostError,
   fetchBranch,
@@ -242,7 +247,8 @@ export type UpdateOutcome =
 /**
  * Merge the base into pull request `pr` in sandbox `slot`, with an agent only
  * if it conflicts. `stop` is the whole run's: an agent that can't log in
- * stops it. A pull request it can't update gets a comment saying why.
+ * stops it. A pull request it can't update gets a comment saying why. The
+ * in-progress label is on it while it runs, whatever the outcome.
  */
 export const updatePullRequest = async (
   factory: ResolvedFactory,
@@ -254,6 +260,7 @@ export const updatePullRequest = async (
   const signal = AbortSignal.any([stop.signal, deadline])
   const progress: { conflicts: readonly string[] } = { conflicts: [] }
   try {
+    markInProgress(factory.names, pr.number)
     const merge = await updateBranch(factory, pr, slot, signal, progress)
     return { status: "updated", merge }
   } catch (error) {
@@ -282,5 +289,7 @@ export const updatePullRequest = async (
       console.error(`  Couldn't comment on PR #${pr.number}:`, commentError)
     }
     return { status: "failed", reason }
+  } finally {
+    clearInProgress(factory.names, pr.number)
   }
 }

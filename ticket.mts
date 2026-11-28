@@ -10,7 +10,11 @@ import {
   isApiTrouble,
   isAuthFailure,
 } from "./shared/failures.mts"
-import { handToHuman } from "./shared/github.mts"
+import {
+  clearInProgress,
+  handToHuman,
+  markInProgress,
+} from "./shared/github.mts"
 import type { Ticket } from "./shared/tickets.mts"
 import {
   HostError,
@@ -78,7 +82,8 @@ export type Outcome =
 
 /**
  * Build one ticket in sandbox `slot`. `stop` is the whole run's: an agent that
- * can't log in stops it.
+ * can't log in stops it. The ticket carries the in-progress label while it
+ * runs, whatever the outcome.
  */
 export const runTicket = async (
   factory: ResolvedFactory,
@@ -90,6 +95,7 @@ export const runTicket = async (
   const signal = AbortSignal.any([stop.signal, deadline])
   const progress: { pullRequest?: string } = {}
   try {
+    markInProgress(factory.names, ticket.number)
     const pullRequest = await buildTicket(
       factory,
       ticket,
@@ -127,5 +133,7 @@ export const runTicket = async (
       console.error(`  Couldn't relabel #${ticket.number}:`, labelError)
     }
     return { status: "handed-off", reason }
+  } finally {
+    clearInProgress(factory.names, ticket.number)
   }
 }

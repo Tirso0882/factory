@@ -5,6 +5,12 @@ import { setTimeout as sleep } from "node:timers/promises"
 import type { ResolvedFactory, ResolvedNames } from "./factory.mts"
 import { OWNER, REPO, gh, ghJson, host, onHost } from "./host.mts"
 import {
+  LABEL_EVENTS_JQ,
+  claimNote,
+  claimOn,
+  parseLabelEvents,
+} from "./in-progress.mts"
+import {
   type FactoryPullRequest,
   type GhMergeability,
   partitionByMergeability,
@@ -196,6 +202,42 @@ const relabel = (
   }
 }
 
+/**
+ * Label ticket or pull request `number` as one this run works on. The label
+ * comes off first, so a stale one left by a killed run doesn't keep its old
+ * date: the timeline dates it to this run.
+ */
+export const markInProgress = (names: ResolvedNames, number: number) =>
+  onHost(`Labelling #${number} ${names.inProgressLabel}`, () => {
+    relabel(number, { remove: [names.inProgressLabel] })
+    relabel(number, { add: [names.inProgressLabel] })
+  })
+
+/** Take the in-progress label off `number`. A failure is only logged: the
+ *  label goes stale after `timeouts.ticketMs` anyway. */
+export const clearInProgress = (names: ResolvedNames, number: number) => {
+  try {
+    relabel(number, { remove: [names.inProgressLabel] })
+  } catch (error) {
+    console.error(
+      `  Couldn't remove ${names.inProgressLabel} from #${number}:`,
+      error
+    )
+  }
+}
+
+/** Each label added to issue `number`, and when, from its timeline. */
+const labelEvents = (number: number) =>
+  parseLabelEvents(
+    gh(
+      "api",
+      "--paginate",
+      `repos/${REPO}/issues/${number}/timeline?per_page=100`,
+      "--jq",
+      LABEL_EVENTS_JQ
+    )
+  )
+
 export const removeReadyLabel = (names: ResolvedNames, pullRequest: number) =>
   relabel(pullRequest, { remove: [names.readyLabel] })
 
@@ -262,14 +304,15 @@ export const readFeedback = (number: number) => {
  * `onlyIssues`, when not empty, limits them to the issues you named.
  */
 export const loadTickets = (
-  names: ResolvedNames,
+  factory: ResolvedFactory,
   done: ReadonlySet<number>,
   onlyIssues: ReadonlySet<number>
 ) => {
+  const { names } = factory
   const inFlight = new Set(
     openFactoryPullRequests(names).map((pr) => pr.headRefName)
   )
-  const issues = ghJson<GhIssue[]>(
+  const issues = ghJson<(GhIssue & { labels: { name: string }[] })[]>(
     "issue",
     "list",
     "--repo",
@@ -281,7 +324,7 @@ export const loadTickets = (
     "--limit",
     "100",
     "--json",
-    "number,title,body,author,comments"
+    "number,title,body,author,comments,labels"
   )
 
   const tickets: Ticket[] = []
@@ -312,6 +355,16 @@ export const loadTickets = (
     if (blockedBy > 0) {
       skip(`${blockedBy} open blocker(s)`)
       continue
+    }
+    const labels = issue.labels.map((label) => label.name)
+    if (labels.includes(names.inProgressLabel)) {
+      const now = Date.now()
+      const claim = claimOn(factory, labels, labelEvents(issue.number), now)
+      if (claim.status !== "free") {
+        // Always said: another run, or a stale label, is news.
+        console.warn(`  #${issue.number} ${claimNote(factory, claim, now)}.`)
+        if (claim.status === "taken") continue
+      }
     }
     tickets.push({
       number: issue.number,
