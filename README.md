@@ -114,6 +114,8 @@ npm install
 npm run typecheck   # Type-check
 npm test            # Run tests with node --test
 npm run lint        # Lint with ESLint
+npm run api:check   # Check api/factory.api.md, the public config API
+npm run api:report  # Rewrite it after changing what index.mts exports
 ```
 
 The factory builds its own tickets: file an issue here, label it `ready-for-agent`, and run `factory`. Releases are cut by release-please and published to npm by CI.
