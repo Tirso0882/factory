@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.7](https://github.com/Tirso0882/factory/compare/v0.1.6...v0.1.7) (2026-11-29)
+
+
+### Bug Fixes
+
+* keep sandbox env values out of bwrap's command line ([#47](https://github.com/Tirso0882/factory/issues/47)) ([de6a252](https://github.com/Tirso0882/factory/commit/de6a252fb6e93f782c16dce363311feb26a3af1a))
+* sign the factory's pull requests and comments as factory, linking its repo ([#45](https://github.com/Tirso0882/factory/issues/45)) ([6070f0e](https://github.com/Tirso0882/factory/commit/6070f0eea0427a6aefae49a447c7db8efd0011ad))
+
 ## [0.1.6](https://github.com/Tirso0882/factory/compare/v0.1.5...v0.1.6) (2026-11-28)
 
 
