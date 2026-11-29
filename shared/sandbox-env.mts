@@ -16,25 +16,30 @@ import {
   type BindMountSandboxProviderConfig,
   createBindMountSandboxProvider,
 } from "@ai-hero/sandcastle"
+import { shellQuote } from "./setup.mts"
 
 /** Where the variables are kept, inside the sandbox's private home. */
 const ENV_FILE = '"$HOME/.factory-sandbox-env"'
 
-/** A POSIX shell single-quoted word holding exactly `value`. */
-const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`
+/** What a shell accepts after `export`. A name is written into the env file
+ *  unquoted, so anything else could run as a command. */
+const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+/** Set by bwrap() itself, which let its own values win over the env it was
+ *  given; sourcing them from the file would reverse that. */
+const SANDBOX_OWNED = new Set(["PATH", "HOME", "TMPDIR"])
 
 /** `env` as a file of `export` lines a POSIX shell can source. */
 const envFileText = (env: Record<string, string>) =>
   Object.entries(env)
+    .filter(([name]) => !SANDBOX_OWNED.has(name))
     .map(([name, value]) => {
-      if (!NAME.test(name)) {
+      if (!VARIABLE_NAME.test(name)) {
         throw new Error(
-          `Can't pass ${JSON.stringify(name)} to a sandbox: not a variable name`
+          `Can't pass ${JSON.stringify(name)} into the sandbox: it isn't a valid variable name. Rename it in the .env file or the env that sets it.`
         )
       }
-      return `export ${name}=${quote(value)}\n`
+      return `export ${name}=${shellQuote(value)}\n`
     })
     .join("")
 
@@ -45,7 +50,9 @@ type Create = BindMountSandboxProviderConfig["create"]
 const createOf = (provider: BindMountSandboxProvider): Create => {
   const { create } = provider as { create?: unknown }
   if (typeof create !== "function") {
-    throw new Error(`The ${provider.name}() sandbox provider has no create()`)
+    throw new Error(
+      `The ${provider.name}() sandbox from Sandcastle has no create(), which factory needs to keep variables out of the process list. Install the Sandcastle version factory's package.json names.`
+    )
   }
   return create as Create
 }
@@ -71,7 +78,7 @@ export const envOutOfArgv = (
       if (written.exitCode !== 0) {
         await handle.close()
         throw new Error(
-          `Couldn't write the sandbox's env file: ${written.stderr}`
+          `Couldn't write the sandbox's variables into its home: ${written.stderr.trim()} Check that \`factory check\` can start a sandbox.`
         )
       }
       return {

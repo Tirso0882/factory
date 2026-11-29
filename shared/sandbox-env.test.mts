@@ -54,7 +54,7 @@ const inSandbox = async <T,>(
 }
 
 /** A stand-in for bwrap(), with `env` as its provider env: each exec is
- *  `sh -c` in the worktree with only HOME and PATH set, as in a sandbox that
+ *  `sh -c` in the worktree with only HOME, PATH and TMPDIR set, as in a sandbox that
  *  was given no env. It records what create() was given. */
 const fakeProvider = (env: Record<string, string>) => {
   const created: BindMountCreateOptions[] = []
@@ -72,7 +72,11 @@ const fakeProvider = (env: Record<string, string>) => {
         ) => {
           const result = spawnSync("sh", ["-c", command], {
             cwd: opts?.cwd ?? options.worktreePath,
-            env: { HOME: home, PATH: process.env["PATH"] },
+            env: {
+              HOME: home,
+              PATH: process.env["PATH"],
+              TMPDIR: "/sandbox-tmp",
+            },
             input: opts?.stdin ?? "",
             encoding: "utf8",
           })
@@ -106,6 +110,14 @@ describe("envOutOfArgv", () => {
     )
     assert.equal(result.exitCode, 0, result.stderr)
     assert.equal(result.stdout, `${TRICKY}|oauth-value-123`)
+  })
+
+  it("leaves the sandbox's own TMPDIR in place, as bwrap() did", async () => {
+    const { provider } = fakeProvider({ TMPDIR: "/elsewhere" })
+    const result = await inSandbox(envOutOfArgv(provider), (box) =>
+      box.exec(`printf '%s' "$TMPDIR"`)
+    )
+    assert.equal(result.stdout, "/sandbox-tmp")
   })
 
   it("keeps the command's own stdin and exit code", async () => {
