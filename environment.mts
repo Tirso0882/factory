@@ -2,12 +2,13 @@
 //
 // The sandbox is the host's native one, picked on every run (see
 // shared/native-sandbox.mts): bwrap on Linux and WSL2, seatbelt on macOS 14
-// and later. Either gives each sandbox a private, empty home directory. That
+// and later. Either gives each sandbox a private home directory. That
 // hides the package caches, so the project's toolchains mount them back in,
 // and it means nothing from the repo's `.env` is ever there: the sandbox gets
 // only the variables the project declares and the tokens in
-// `~/.config/factory/.env` and `.factory/.env` (shared/agent-env.mts). Never
-// copy `.env` into a worktree.
+// `~/.config/factory/.env` and `.factory/.env` (shared/agent-env.mts), kept
+// off every command line (shared/sandbox-env.mts). Never copy `.env` into a
+// worktree.
 //
 // What a sandbox gets comes from `.factory/factory.config.mts`, resolved in
 // shared/factory.mts. Check it without spending tokens:
@@ -26,6 +27,7 @@ import {
   type NativeSandbox,
   chooseNativeSandbox,
 } from "./shared/native-sandbox.mts"
+import { envOutOfArgv } from "./shared/sandbox-env.mts"
 import { runSetupSteps } from "./shared/setup.mts"
 
 // ---------------------------------------------------------------------------
@@ -62,10 +64,12 @@ export const hostSandbox = () =>
 /** What both native sandboxes take. */
 type SandboxOptions = BwrapOptions & SeatbeltOptions
 
-const PROVIDERS = { bwrap, seatbelt } satisfies Record<
-  NativeSandbox,
-  (options: SandboxOptions) => SandboxProvider
->
+// bwrap() would put every variable on its command line, where any user can
+// read it; envOutOfArgv delivers them another way (shared/sandbox-env.mts).
+const PROVIDERS = {
+  bwrap: (options) => envOutOfArgv(bwrap(options)),
+  seatbelt,
+} satisfies Record<NativeSandbox, (options: SandboxOptions) => SandboxProvider>
 
 /**
  * The host's sandbox with the project's mounts and its variables for `slot`.
