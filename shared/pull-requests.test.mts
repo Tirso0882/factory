@@ -45,7 +45,7 @@ describe("updateFailedComment", () => {
         "pnpm-lock.yaml",
       ]),
       [
-        "The Sandcastle factory couldn't bring this pull request up to date with `main`. The branch is unchanged.",
+        "The factory couldn't bring this pull request up to date with `main`. The branch is unchanged.",
         "**Why:** The agent left files unresolved.",
         "**Conflicted files:**\n\n- `apps/backend/src/a.ts`\n- `pnpm-lock.yaml`",
         "Merge `main` into the branch by hand, or wait: the next factory run tries again.",
@@ -61,7 +61,7 @@ describe("updateFailedComment", () => {
         []
       ),
       [
-        "The Sandcastle factory couldn't bring this pull request up to date with `main`. The branch is unchanged.",
+        "The factory couldn't bring this pull request up to date with `main`. The branch is unchanged.",
         "**Why:** The issue it builds was written by someone else.",
         "Merge `main` into the branch by hand, or wait: the next factory run tries again.",
       ].join("\n\n")

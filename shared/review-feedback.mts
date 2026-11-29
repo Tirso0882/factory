@@ -14,7 +14,7 @@ const FACTORY_MARK = "<!-- sandcastle-factory -->"
 
 /** A comment or reply the factory posts, signed and marked as its own. */
 export const fromFactory = (body: string) =>
-  `${body.trim()}\n\n<sub>Sent by the Sandcastle factory.</sub>\n${FACTORY_MARK}`
+  `${body.trim()}\n\n<sub>Sent by [factory](https://github.com/Tirso0882/factory).</sub>\n${FACTORY_MARK}`
 
 // Comments posted before the mark existed all start this way.
 const isFromFactory = (body: string) =>
@@ -142,7 +142,7 @@ export const filterReplies = (
 /** The comment when the agent changed nothing and had nothing to say. */
 export const nothingActionableComment = (names: ResolvedNames) =>
   [
-    "The Sandcastle factory read your unresolved review comments and found nothing to change or answer. The branch is unchanged.",
+    "The factory read your unresolved review comments and found nothing to change or answer. The branch is unchanged.",
     `To send it back, leave a review comment, then add \`${names.readyLabel}\` again.`,
   ].join("\n\n")
 
@@ -152,7 +152,7 @@ export const nothingActionableComment = (names: ResolvedNames) =>
  */
 export const addressFailedComment = (names: ResolvedNames, reason: string) =>
   [
-    "The Sandcastle factory couldn't finish addressing your review on this pull request.",
+    "The factory couldn't finish addressing your review on this pull request.",
     `**Why:** ${reason}`,
     `Commits and replies it already pushed stay. Look at the branch as it is, then add \`${names.readyLabel}\` again to send it back.`,
   ].join("\n\n")
