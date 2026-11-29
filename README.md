@@ -16,7 +16,7 @@ A CLI that builds your GitHub issues into pull requests while you're away:
 
 Nothing merges by itself. A ticket the factory can't finish goes to `ready-for-human` with a comment saying why.
 
-It's installed once per machine and works in any repo, Node or not. Each project keeps only a small `.factory/` folder. Agents run in your OS's own sandbox (bwrap on Linux and WSL2, seatbelt on macOS 14+), built on [Sandcastle](https://github.com/mattpocock/sandcastle). A sandbox gets an empty home and only the variables you declare, so your repo's `.env` and the credentials in your home never reach an agent.
+It's installed once per machine and works in any repo, Node or not. Each project keeps only a small `.factory/` folder. Agents run in your OS's own sandbox (bwrap on Linux and WSL2, seatbelt on macOS 14+), built on [Sandcastle](https://github.com/mattpocock/sandcastle). A sandbox gets a private home and only the variables you declare, so your repo's `.env` and the credentials in your home never reach an agent. Those variables never appear on a command line, so other users on the machine can't read them from the process list.
 
 ## Getting started
 
