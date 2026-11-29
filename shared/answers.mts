@@ -116,7 +116,7 @@ const CONVENTIONAL_TITLE =
   /^(feat|fix|docs|test|refactor|perf|build|ci|chore|style)(\([\w./-]+\))?!?: \S/
 
 const FOOTER =
-  "---\n\nBuilt by the Sandcastle factory. It merges nothing: review it as you would any pull request."
+  "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
 
 /**
  * The pull request the host opens for issue `issue`: the writer's title on one

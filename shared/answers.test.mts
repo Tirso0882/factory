@@ -114,7 +114,7 @@ describe("the reviewer's report", () => {
 
 describe("the PR writer's draft", () => {
   const FOOTER =
-    "---\n\nBuilt by the Sandcastle factory. It merges nothing: review it as you would any pull request."
+    "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
   const read = (value: unknown) =>
     readAnswer(tagged(PULL_REQUEST_DRAFT.tag, value), PULL_REQUEST_DRAFT)
 

@@ -201,7 +201,7 @@ describe("fromFactory", () => {
   it("signs the comment as the factory's", () => {
     assert.match(
       fromFactory("Renamed it."),
-      /^Renamed it\.\n\n.*Sandcastle factory/
+      /^Renamed it\.\n\n<sub>Sent by \[factory\]/
     )
   })
 })
@@ -211,7 +211,7 @@ describe("the comments on a pull request the factory sent back", () => {
     assert.equal(
       nothingActionableComment(names),
       [
-        "The Sandcastle factory read your unresolved review comments and found nothing to change or answer. The branch is unchanged.",
+        "The factory read your unresolved review comments and found nothing to change or answer. The branch is unchanged.",
         "To send it back, leave a review comment, then add `ready-for-agent` again.",
       ].join("\n\n")
     )
@@ -221,7 +221,7 @@ describe("the comments on a pull request the factory sent back", () => {
     assert.equal(
       addressFailedComment(names, "CI still fails after 2 fix attempts."),
       [
-        "The Sandcastle factory couldn't finish addressing your review on this pull request.",
+        "The factory couldn't finish addressing your review on this pull request.",
         "**Why:** CI still fails after 2 fix attempts.",
         "Commits and replies it already pushed stay. Look at the branch as it is, then add `ready-for-agent` again to send it back.",
       ].join("\n\n")

@@ -45,7 +45,7 @@ export const updateFailedComment = (
   conflicts: readonly string[]
 ) =>
   [
-    `The Sandcastle factory couldn't bring this pull request up to date with \`${names.baseBranch}\`. The branch is unchanged.`,
+    `The factory couldn't bring this pull request up to date with \`${names.baseBranch}\`. The branch is unchanged.`,
     `**Why:** ${reason}`,
     ...(conflicts.length > 0
       ? [

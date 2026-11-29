@@ -409,7 +409,7 @@ export const handToHuman = (
       "-",
     ],
     [
-      "The Sandcastle factory stopped on this ticket and handed it to a person.",
+      "The factory stopped on this ticket and handed it to a person.",
       `**Why:** ${reason}`,
       where,
       `To give it back, close any open factory pull request and swap \`${names.humanLabel}\` for \`${names.readyLabel}\`. The next run continues from the branch's commits.`,
