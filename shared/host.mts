@@ -31,12 +31,54 @@ export const isAheadOfBase = (baseRef: string, branch: string) => {
   }
 }
 
-/** Remove the worktree a crashed run left on `branch`. Its commits stay. */
-export const discardWorktree = (branch: string) => {
+/**
+ * Commit what a session left uncommitted in `worktree`, untracked files too
+ * and ignored ones not, so the work travels with the branch rather than dying
+ * with the worktree. Whether there was anything to commit.
+ */
+export const commitWorkInProgress = (worktree: string, issue: number) => {
+  const inWorktree = (...args: string[]) => git("-C", worktree, ...args)
+  if (inWorktree("status", "--porcelain") === "") return false
+  inWorktree("add", "--all")
+  // A salvage commit: the project's hooks judge finished work, not this.
+  inWorktree(
+    "commit",
+    "--quiet",
+    "--no-verify",
+    "-m",
+    `wip(factory): work in progress on #${issue}`
+  )
+  return true
+}
+
+/**
+ * Remove the worktree a crashed run left on `branch`. Its commits stay. Given
+ * the ticket's `issue`, it commits the worktree's uncommitted work first.
+ */
+export const discardWorktree = (branch: string, issue?: number) => {
   const entries = git("worktree", "list", "--porcelain").split("\n\n")
   for (const entry of entries) {
     const path = /^worktree (.+)$/m.exec(entry)?.[1]
-    if (path && entry.includes(`branch refs/heads/${branch}\n`)) {
+    // Line by line: `git` trims the output, so the last entry has no "\n".
+    if (path && entry.split("\n").includes(`branch refs/heads/${branch}`)) {
+      if (issue !== undefined) {
+        let committed: boolean
+        try {
+          committed = commitWorkInProgress(path, issue)
+        } catch (error) {
+          // Removing it now would lose the work, so the ticket waits for a
+          // person to settle it.
+          throw new HostError(
+            `The stale worktree for ${branch} has work the factory couldn't commit: ${String(error).split("\n")[0]} Commit or discard the work in ${path}, then run again.`,
+            { cause: error }
+          )
+        }
+        if (committed) {
+          console.warn(
+            `  Committed the uncommitted work in a stale worktree for ${branch} as work in progress.`
+          )
+        }
+      }
       console.warn(`  Removing a stale worktree for ${branch} at ${path}.`)
       git("worktree", "remove", "--force", path)
     }
@@ -118,7 +160,9 @@ export const isAncestor = (ancestor: string, descendant: string) => {
 /**
  * Point the local `branch` at its head on GitHub, where a person may have
  * pushed since; that head, for `push`'s lease. It refuses to drop local
- * commits that never reached GitHub.
+ * commits that never reached GitHub. So it discards a stale worktree's
+ * uncommitted work rather than commit it: that commit would be one more it
+ * refuses to drop, and the branch could never be fetched again.
  */
 export const fetchBranch = (branch: string) =>
   onHost(`Fetching ${branch}`, () => {
