@@ -62,7 +62,7 @@ const withDeadline = (command: string, seconds: number) => {
 /**
  * Run the setup steps in the sandbox, side by side, and throw if any fails.
  *
- * Not `onSandboxReady` hooks: Sandcastle 0.14.1's `createSandbox()` rejects
+ * Not `onSandboxReady` hooks: Sandcastle 0.18.0's `createSandbox()` rejects
  * when a hook fails, but it still ignores the hook's `timeoutMs`
  * (mattpocock/sandcastle#907), so a hung install would hold the sandbox until
  * the ticket's own limit. The steps run here instead, each under a deadline of
