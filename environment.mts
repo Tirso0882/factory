@@ -16,8 +16,11 @@
 
 import { execFileSync } from "node:child_process"
 import { release } from "node:os"
-import * as sandcastle from "@ai-hero/sandcastle"
-import type { Sandbox, SandboxProvider } from "@ai-hero/sandcastle"
+import {
+  type Sandbox,
+  type SandboxProvider,
+  createSandbox,
+} from "@ai-hero/sandcastle"
 import { type BwrapOptions, bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap"
 import {
   type SeatbeltOptions,
@@ -90,21 +93,26 @@ export const sandbox = (factory: ResolvedFactory, slot = 0) => {
 
 // One set for the whole run: tickets, pull request updates and review replies
 // share the slot pool, so their sandboxes overlap.
-const openTogether = deferClose()
+const closeTogether = deferClose()
 
 /**
  * A sandbox in `slot` on `branch`, branched from the base if it's new. Its
  * worktree outlives `await using`: it goes once no sandbox of the run is
  * open, because the sandboxes open beside it mount its git admin folder
  * (shared/deferred-close.mts).
+ *
+ * Sandcastle reuses a kept worktree on the same branch, and closing it would
+ * pull it from under the new sandbox. No branch opens twice in one go: the
+ * pull request updates, review replies and tickets each run to the end
+ * before the next starts, and a wave's tickets are on different branches.
  */
 export const openSandbox = (
   factory: ResolvedFactory,
   branch: string,
   slot: number
 ) =>
-  openTogether(() =>
-    sandcastle.createSandbox({
+  closeTogether(() =>
+    createSandbox({
       branch,
       baseBranch: factory.names.baseRef,
       sandbox: sandbox(factory, slot),

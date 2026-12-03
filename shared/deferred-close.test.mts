@@ -1,12 +1,11 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { realpathSync, rmSync } from "node:fs"
 import { describe, it } from "node:test"
 import { createSandbox } from "@ai-hero/sandcastle"
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap"
 import { deferClose } from "./deferred-close.mts"
+import { tempRepo, withoutBwrap } from "./test-repo.mts"
 
 /** Sandboxes that behave as Sandcastle's bwrap ones do: each mounts the
  *  worktree of every sandbox that exists when it opens, so its commands fail
@@ -59,7 +58,7 @@ describe("deferClose", () => {
     ])
   })
 
-  it("keeps it too while a sandbox that took the free slot runs", async () => {
+  it("keeps a finished sandbox's worktree while a sandbox that took its slot runs", async () => {
     const { create, log } = fakeSandboxes()
     const open = deferClose()
 
@@ -117,6 +116,18 @@ describe("deferClose", () => {
     )
   })
 
+  it("hands back no close() that would remove the worktree at once", async () => {
+    const open = deferClose()
+    const box = await open(async () => ({
+      worktreePath: "first",
+      close: async () => ({}),
+      [Symbol.asyncDispose]: async () => undefined,
+    }))
+
+    assert.equal("close" in box, false)
+    await box[Symbol.asyncDispose]()
+  })
+
   it("opens a sandbox only once the ones closing are gone", async () => {
     const { create, log } = fakeSandboxes()
     const open = deferClose()
@@ -137,41 +148,15 @@ describe("deferClose", () => {
   })
 })
 
-/** Whether bwrap can start here (Ubuntu's AppArmor may stop it). */
-const bwrapUsable = () => {
-  try {
-    execFileSync("bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" })
-    return true
-  } catch {
-    return false
-  }
-}
-
 describe(
   "deferClose around the real bwrap()",
   {
-    skip:
-      process.platform !== "linux" || !bwrapUsable()
-        ? "needs a Linux host where bwrap can start"
-        : false,
+    skip: withoutBwrap(),
   },
   () => {
     it("lets a ticket still running finish after the one beside it closes", async () => {
-      const repo = mkdtempSync(join(tmpdir(), "deferred-close-repo-"))
-      const git = (...args: string[]) =>
-        execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" })
+      const repo = tempRepo()
       try {
-        git("init", "--quiet", "--initial-branch=main")
-        git(
-          "-c",
-          "user.name=test",
-          "-c",
-          "user.email=test@example.com",
-          "commit",
-          "--quiet",
-          "--allow-empty",
-          "--message=init"
-        )
         const open = deferClose()
         const make = (branch: string) => () =>
           createSandbox({
@@ -188,10 +173,14 @@ describe(
 
         assert.equal(result.exitCode, 0, result.stderr)
         assert.equal(result.stdout.trim(), "repro/second")
-        assert.equal(
-          git("worktree", "list", "--porcelain").match(/^worktree /gm)?.length,
-          1
+        const worktrees = execFileSync(
+          "git",
+          ["-C", repo, "worktree", "list", "--porcelain"],
+          { encoding: "utf8" }
         )
+        assert.deepEqual(worktrees.match(/^worktree .*$/gm), [
+          `worktree ${realpathSync(repo)}`,
+        ])
       } finally {
         rmSync(repo, { recursive: true, force: true })
       }

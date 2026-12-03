@@ -65,7 +65,7 @@ const readIssue = (factory: ResolvedFactory, branch: string) => {
 
 const runAddresser = async (
   factory: ResolvedFactory,
-  box: Sandbox,
+  box: Pick<Sandbox, "run">,
   pr: FactoryPullRequest,
   ticket: Ticket,
   feedback: Feedback,

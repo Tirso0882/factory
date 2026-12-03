@@ -19,7 +19,7 @@ export const NO_CI_FAILURE = "None: this is the first attempt."
 
 export const implement = async (
   factory: ResolvedFactory,
-  box: Sandbox,
+  box: Pick<Sandbox, "run">,
   ticket: Ticket,
   ciFailure: string,
   maxIterations: number,
@@ -56,7 +56,7 @@ export const implement = async (
  */
 export const untilCiPasses = async (
   factory: ResolvedFactory,
-  box: Sandbox,
+  box: Pick<Sandbox, "run">,
   ticket: Ticket,
   signal: AbortSignal
 ) => {

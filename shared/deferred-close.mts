@@ -18,7 +18,7 @@ type Closable = AsyncDisposable & { readonly worktreePath: string }
 export const deferClose = () => {
   // Sandboxes opening or in use: a sandbox counts from before `create`, so
   // none opens while the finished ones close.
-  let open = 0
+  let inUse = 0
   let finished: Closable[] = []
   let closing: Promise<void> | undefined
 
@@ -40,8 +40,8 @@ export const deferClose = () => {
   }
 
   const release = async () => {
-    open--
-    if (open > 0 || finished.length === 0) return
+    inUse--
+    if (inUse > 0 || finished.length === 0) return
     closing = closeAll()
     try {
       await closing
@@ -50,9 +50,12 @@ export const deferClose = () => {
     }
   }
 
-  return async <S extends Closable>(create: () => Promise<S>): Promise<S> => {
+  // Without `close()`: Sandcastle's would remove the worktree at once.
+  return async <S extends Closable>(
+    create: () => Promise<S>
+  ): Promise<Omit<S, "close">> => {
     while (closing) await closing.catch(() => undefined)
-    open++
+    inUse++
     let box: S
     try {
       box = await create()
@@ -61,7 +64,7 @@ export const deferClose = () => {
       throw error
     }
     let disposed = false
-    return {
+    const handle = {
       ...box,
       [Symbol.asyncDispose]: async () => {
         if (disposed) return
@@ -70,5 +73,7 @@ export const deferClose = () => {
         await release()
       },
     }
+    Reflect.deleteProperty(handle, "close")
+    return handle
   }
 }
