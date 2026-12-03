@@ -4,7 +4,8 @@
 import * as sandcastle from "@ai-hero/sandcastle"
 import { sandbox } from "../../environment.mts"
 import { agentFor } from "../../shared/agents.mts"
-import { type ResolvedFactory, logFile } from "../../shared/factory.mts"
+import type { ResolvedFactory } from "../../shared/factory.mts"
+import { sessionLogging } from "../../shared/usage.mts"
 import { isAuthFailure, isLimitReached } from "../../shared/failures.mts"
 import { deleteBranch } from "../../shared/host.mts"
 
@@ -27,7 +28,13 @@ export const preflight = async (
       prompt: "Reply with the single word OK and do nothing else.",
       maxIterations: 1,
       completionSignal: "OK",
-      logging: logFile(factory.logDir, names.preflightBranch, "preflight"),
+      logging: sessionLogging(
+        factory.logDir,
+        names.preflightBranch,
+        "preflight",
+        "run",
+        "preflight"
+      ),
       signal,
     })
   } catch (error) {

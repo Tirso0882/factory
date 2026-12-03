@@ -10,11 +10,8 @@ import { openSandbox, setUpSandbox } from "../../environment.mts"
 import { FEEDBACK_ANSWER, FEEDBACK_PROMPT } from "../../shared/answers.mts"
 import { checksOn } from "../../shared/ci.mts"
 import { agentFor } from "../../shared/agents.mts"
-import {
-  type ResolvedFactory,
-  limitText,
-  logFile,
-} from "../../shared/factory.mts"
+import { type ResolvedFactory, limitText } from "../../shared/factory.mts"
+import { sessionLogging } from "../../shared/usage.mts"
 import {
   TicketFailure,
   isApiTrouble,
@@ -72,7 +69,8 @@ const runAddresser = async (
   ciFailure: string,
   signal: AbortSignal
 ) => {
-  const name = `review addresser PR #${pr.number}`
+  const label = `PR #${pr.number}`
+  const name = `review addresser ${label}`
   const { output } = await runWithExtraction(box, {
     role: "the review addresser",
     name,
@@ -91,7 +89,13 @@ const runAddresser = async (
     },
     maxIterations: factory.limits.addressIterations,
     idleTimeoutSeconds: 1800,
-    logging: logFile(factory.logDir, pr.headRefName, name),
+    logging: sessionLogging(
+      factory.logDir,
+      pr.headRefName,
+      name,
+      label,
+      "reviewAddresser"
+    ),
     retries: factory.retries,
     signal,
     output: FEEDBACK_ANSWER,

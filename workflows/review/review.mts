@@ -9,7 +9,8 @@ import {
   reviewMarkdown,
 } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
-import { type ResolvedFactory, logFile } from "../../shared/factory.mts"
+import type { ResolvedFactory } from "../../shared/factory.mts"
+import { sessionLogging } from "../../shared/usage.mts"
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
 
@@ -33,7 +34,13 @@ export const review = async (
     },
     maxIterations: 1,
     idleTimeoutSeconds: 1800,
-    logging: logFile(factory.logDir, ticket.branch, name),
+    logging: sessionLogging(
+      factory.logDir,
+      ticket.branch,
+      name,
+      label,
+      "reviewer"
+    ),
     retries: factory.retries,
     signal,
     output: REVIEW_REPORT,
