@@ -20,7 +20,7 @@ import {
 import {
   TicketFailure,
   isApiTrouble,
-  isAuthFailure,
+  stopRunFor,
 } from "../../shared/failures.mts"
 import {
   clearInProgress,
@@ -245,10 +245,37 @@ export type UpdateOutcome =
   | { status: "interrupted"; reason: string }
 
 /**
+ * What an update that failed comes to. A failure every other pull request
+ * would hit too, such as the subscription's limit, stops the run through
+ * `stop`. `deadline` is this pull request's own.
+ */
+export const updateFailed = (
+  factory: ResolvedFactory,
+  error: unknown,
+  stop: AbortController,
+  deadline: AbortSignal
+): Exclude<UpdateOutcome, { status: "updated" }> => {
+  stopRunFor(error, stop)
+  // Not the pull request's fault: the next run tries again, and its output
+  // stays in this log, never on the pull request. A failure on the host,
+  // such as local commits that never reached GitHub, is yours to look at.
+  if (
+    stop.signal.aborted ||
+    error instanceof HostError ||
+    error instanceof SandboxSetupError ||
+    isApiTrouble(error)
+  ) {
+    return { status: "interrupted", reason: String(error).split("\n")[0]! }
+  }
+  return { status: "failed", reason: publicReason(factory, error, deadline) }
+}
+
+/**
  * Merge the base into pull request `pr` in sandbox `slot`, with an agent only
- * if it conflicts. `stop` is the whole run's: an agent that can't log in
- * stops it. A pull request it can't update gets a comment saying why. The
- * in-progress label is on it while it runs, whatever the outcome.
+ * if it conflicts. `stop` is the whole run's: an agent that can't log in, or
+ * the subscription's limit, stops it. A pull request it can't update gets a
+ * comment saying why. The in-progress label is on it while it runs, whatever
+ * the outcome.
  */
 export const updatePullRequest = async (
   factory: ResolvedFactory,
@@ -265,30 +292,18 @@ export const updatePullRequest = async (
     return { status: "updated", merge }
   } catch (error) {
     console.error(`  ✗ PR #${pr.number} (${pr.headRefName}):`, error)
-    if (isAuthFailure(error)) {
-      stop.abort(new Error("The agent can't authenticate."))
+    const outcome = updateFailed(factory, error, stop, deadline)
+    if (outcome.status === "failed") {
+      try {
+        commentOnPullRequest(
+          pr.number,
+          updateFailedComment(factory.names, outcome.reason, progress.conflicts)
+        )
+      } catch (commentError) {
+        console.error(`  Couldn't comment on PR #${pr.number}:`, commentError)
+      }
     }
-    // Not the pull request's fault: the next run tries again, and its output
-    // stays in this log, never on the pull request. A failure on the host,
-    // such as local commits that never reached GitHub, is yours to look at.
-    if (
-      stop.signal.aborted ||
-      error instanceof HostError ||
-      error instanceof SandboxSetupError ||
-      isApiTrouble(error)
-    ) {
-      return { status: "interrupted", reason: String(error).split("\n")[0]! }
-    }
-    const reason = publicReason(factory, error, deadline)
-    try {
-      commentOnPullRequest(
-        pr.number,
-        updateFailedComment(factory.names, reason, progress.conflicts)
-      )
-    } catch (commentError) {
-      console.error(`  Couldn't comment on PR #${pr.number}:`, commentError)
-    }
-    return { status: "failed", reason }
+    return outcome
   } finally {
     clearInProgress(factory.names, pr.number)
   }

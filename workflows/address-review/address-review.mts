@@ -19,7 +19,7 @@ import {
 import {
   TicketFailure,
   isApiTrouble,
-  isAuthFailure,
+  stopRunFor,
 } from "../../shared/failures.mts"
 import {
   clearInProgress,
@@ -201,10 +201,41 @@ export type AddressOutcome =
   | { status: "interrupted"; reason: string }
 
 /**
+ * What addressing a review that failed comes to. A failure every other pull
+ * request would hit too, such as the subscription's limit, stops the run
+ * through `stop`. `deadline` is this pull request's own.
+ */
+export const addressFailed = (
+  factory: ResolvedFactory,
+  error: unknown,
+  stop: AbortController,
+  deadline: AbortSignal,
+  progress: { labelRemoved: boolean }
+): Extract<AddressOutcome, { status: "failed" | "interrupted" }> => {
+  stopRunFor(error, stop)
+  // Not the pull request's fault: it keeps its label for the next run, and
+  // the output stays in this log, never on the pull request. Once the label
+  // is off no run picks it up again, so the pull request hears of it.
+  const interrupted =
+    stop.signal.aborted ||
+    error instanceof HostError ||
+    error instanceof SandboxSetupError ||
+    isApiTrouble(error)
+  if (interrupted && !progress.labelRemoved) {
+    return { status: "interrupted", reason: String(error).split("\n")[0]! }
+  }
+  const reason = interrupted
+    ? "The factory stopped before CI finished on its commits."
+    : publicReason(factory, error, deadline)
+  return { status: "failed", reason }
+}
+
+/**
  * Address your review of pull request `pr` in sandbox `slot`. `stop` is the
- * whole run's: an agent that can't log in stops it. The ready label comes off
- * when it's done or failed; an interrupted one keeps it for the next run. The
- * in-progress label is on it while it runs, whatever the outcome.
+ * whole run's: an agent that can't log in, or the subscription's limit, stops
+ * it. The ready label comes off when it's done or failed; an interrupted one
+ * keeps it for the next run. The in-progress label is on it while it runs,
+ * whatever the outcome.
  */
 export const addressPullRequest = async (
   factory: ResolvedFactory,
@@ -227,33 +258,19 @@ export const addressPullRequest = async (
     return { status: "nothing to do" }
   } catch (error) {
     console.error(`  ✗ PR #${pr.number} (${pr.headRefName}):`, error)
-    if (isAuthFailure(error)) {
-      stop.abort(new Error("The agent can't authenticate."))
+    const outcome = addressFailed(factory, error, stop, deadline, progress)
+    if (outcome.status === "failed") {
+      try {
+        commentOnPullRequest(
+          pr.number,
+          addressFailedComment(factory.names, outcome.reason)
+        )
+        if (!progress.labelRemoved) removeReadyLabel(factory.names, pr.number)
+      } catch (commentError) {
+        console.error(`  Couldn't comment on PR #${pr.number}:`, commentError)
+      }
     }
-    // Not the pull request's fault: it keeps its label for the next run, and
-    // the output stays in this log, never on the pull request. Once the label
-    // is off no run picks it up again, so the pull request hears of it.
-    const interrupted =
-      stop.signal.aborted ||
-      error instanceof HostError ||
-      error instanceof SandboxSetupError ||
-      isApiTrouble(error)
-    if (interrupted && !progress.labelRemoved) {
-      return { status: "interrupted", reason: String(error).split("\n")[0]! }
-    }
-    const reason = interrupted
-      ? "The factory stopped before CI finished on its commits."
-      : publicReason(factory, error, deadline)
-    try {
-      commentOnPullRequest(
-        pr.number,
-        addressFailedComment(factory.names, reason)
-      )
-      if (!progress.labelRemoved) removeReadyLabel(factory.names, pr.number)
-    } catch (commentError) {
-      console.error(`  Couldn't comment on PR #${pr.number}:`, commentError)
-    }
-    return { status: "failed", reason }
+    return outcome
   } finally {
     clearInProgress(factory.names, pr.number)
   }
