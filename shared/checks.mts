@@ -50,8 +50,8 @@ const failureLog = (failed: readonly CheckResult[]) =>
     .join("\n\n")
     .slice(-MAX_LOG_CHARS)
 
-/** "the a check", "the a and b checks", "the a, b and c checks". */
-const checkNames = (failed: readonly CheckResult[]) => {
+/** "The a check still fails", "The a and b checks still fail". */
+const stillFails = (failed: readonly CheckResult[]) => {
   const names = failed.map(({ name }) => name)
   const last = names.pop()!
   return names.length === 0
@@ -77,7 +77,7 @@ export const untilChecksPass = async (
     if (failed.length === 0) return
     if (fixes === maxFixes) {
       throw new TicketFailure(
-        `${checkNames(failed)} after ${maxFixes} fix attempts.`
+        `${stillFails(failed)} after ${maxFixes} fix attempts.`
       )
     }
     await fix(failureLog(failed), fixes + 1)

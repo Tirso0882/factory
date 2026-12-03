@@ -1,6 +1,7 @@
 // Phases 2 to 4 for one ticket: implement, review, publish, CI, with the
-// checks run in the sandbox after the implementer and after the reviewer. It ends with a
-// pull request whose CI passes, or with the ticket handed to a person.
+// checks run in the sandbox after the implementer and after the reviewer. It
+// ends with a pull request whose CI passes, or with the ticket handed to a
+// person.
 
 import { openSandbox, setUpSandbox } from "./environment.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
