@@ -906,3 +906,19 @@ export const logFile = (logDir: string, branch: string, name: string) => ({
   type: "file" as const,
   path: join(logDir, `${forFilename(branch)}-${forFilename(name)}.log`),
 })
+
+/** The copy of session `id`'s transcript, or of its subagent `agent`'s, for
+ *  `role` on `branch`, in `logDir`: beside that agent's log. */
+export const transcriptFile = (
+  logDir: string,
+  branch: string,
+  role: Role,
+  id: string,
+  agent?: string
+) =>
+  join(
+    logDir,
+    `${[branch, role, id, ...(agent === undefined ? [] : [agent])]
+      .map(forFilename)
+      .join("-")}.jsonl`
+  )
