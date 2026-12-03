@@ -58,12 +58,14 @@ Keep the behaviour exactly as the spec wants it. Simplify where it's clearer, bu
 
 Make each fix a commit in the repo's style: `type(scope): subject (#{{ISSUE_NUMBER}})`, usually `refactor`, `test` or `fix`.
 
-Then run every check the project has, and make sure each one passes:
+The project's checks:
 
 {{CHECKS}}
 
+While you fix, run the narrowest check that covers your change, such as one test file. Don't spend your turns on full runs of every check: when you finish, the host runs every check itself, and sends a failure back to the implementer.
+
 # REPORT
 
-When you're done, output <promise>COMPLETE</promise>, even if a check still fails or a criterion is missing: say so in your report. The host then asks for your report: each acceptance criterion and its status, what you changed and why, and anything a person should look at.
+When you're done, output <promise>COMPLETE</promise>, even if a check you ran still fails or a criterion is missing: say so in your report. The host then asks for your report: each acceptance criterion and its status, what you changed and why, and anything a person should look at.
 
 {{INSTRUCTIONS}}
