@@ -237,167 +237,174 @@ export const runFactory = async (
     return pr
   }
 
-  await preflight(factory, stop.signal)
-
-  const runWaves = async () => {
-    for (
-      let wave = 1;
-      wave <= limits.maxWaves && !stop.signal.aborted;
-      wave++
-    ) {
-      console.log(`\n=== Wave ${wave}/${limits.maxWaves} ===\n`)
-      git("fetch", "--quiet", "origin", baseBranch)
-
-      // A pull request this run couldn't update waits for the next run: it
-      // has its comment, or the failure is in this log.
-      const conflicting = (
-        await conflictingPullRequests(factory, stop.signal)
-      ).filter(
-        (pr) => (updates.get(pr.number)?.status ?? "updated") === "updated"
-      )
-      if (conflicting.length > 0) {
-        console.log(
-          `${conflicting.length} pull request(s) conflict with ${baseBranch}:`
-        )
-        await updatePullRequests(conflicting)
-      }
-      if (stop.signal.aborted) break
-
-      // A pull request is addressed once a run, and not while it conflicts.
-      const sentBack = openFactoryPullRequests(names, readyLabel).filter(
-        (pr) =>
-          !reviewOutcomes.has(pr.number) &&
-          (updates.get(pr.number)?.status ?? "updated") === "updated"
-      )
-      if (sentBack.length > 0) {
-        console.log(`${sentBack.length} pull request(s) sent back for review:`)
-        await addressPullRequests(sentBack)
-      }
-      if (stop.signal.aborted) break
-
-      const candidates = loadTickets(factory, done, onlyIssues)
-      if (candidates.length === 0) {
-        console.log("No open, unblocked tickets. Exiting.")
-        break
-      }
-
-      // One ticket, or tickets you named, need no planner.
-      const tickets =
-        candidates.length <= 1 || onlyIssues.size > 0
-          ? candidates
-          : await plan(factory, candidates, stop.signal)
-      if (tickets.length === 0) {
-        console.log("The planner chose no tickets. Exiting.")
-        break
-      }
-      console.log(`${tickets.length} ticket(s), at most ${parallel} at once:`)
-      for (const t of tickets)
-        console.log(`  #${t.number}: ${t.title} → ${t.branch}`)
-
-      await Promise.all(
-        tickets.map((ticket) =>
-          withSlot(async (slot) => {
-            done.add(ticket.number)
-            outcomes.set(
-              ticket.number,
-              stop.signal.aborted
-                ? { status: "interrupted", reason: "The run stopped first." }
-                : await runTicket(factory, ticket, slot, stop)
-            )
-          })
-        )
-      )
-
-      // Tickets you named run once.
-      if (onlyIssues.size > 0) break
-    }
-  }
-
-  const runOne = async () => {
-    if (onlyUpdate !== undefined) {
-      const pr = onePullRequest(onlyUpdate)
-      if (pr) await updatePullRequests([pr])
-    } else if (onlyAddress !== undefined) {
-      const pr = onePullRequest(onlyAddress)
-      if (pr) await addressPullRequests([pr])
-    } else {
-      await runWaves()
-    }
-  }
-
-  startServices(factory)
+  // What the sessions cost prints even when the run throws, as it does
+  // when preflight fails.
   try {
-    await runOne()
-  } finally {
-    stopServices(factory)
-  }
+    await preflight(factory, stop.signal)
 
-  console.log("\n=== Summary ===\n")
-  // Why the run stopped early, such as the subscription's limit and when it
-  // resets: what's left keeps its label for a later run.
-  if (stop.signal.aborted) {
-    const why: unknown = stop.signal.reason
-    console.log(`  ■ ${why instanceof Error ? why.message : String(why)}`)
-  }
-  for (const [number, update] of updates) {
-    switch (update.status) {
-      case "updated":
-        console.log(
-          `  ↻ PR #${number}: ${baseBranch} merged in, ${update.merge}`
+    const runWaves = async () => {
+      for (
+        let wave = 1;
+        wave <= limits.maxWaves && !stop.signal.aborted;
+        wave++
+      ) {
+        console.log(`\n=== Wave ${wave}/${limits.maxWaves} ===\n`)
+        git("fetch", "--quiet", "origin", baseBranch)
+
+        // A pull request this run couldn't update waits for the next run: it
+        // has its comment, or the failure is in this log.
+        const conflicting = (
+          await conflictingPullRequests(factory, stop.signal)
+        ).filter(
+          (pr) => (updates.get(pr.number)?.status ?? "updated") === "updated"
         )
-        break
-      case "failed":
-        console.log(
-          `  ✗ PR #${number}: not updated, commented: ${update.reason}`
+        if (conflicting.length > 0) {
+          console.log(
+            `${conflicting.length} pull request(s) conflict with ${baseBranch}:`
+          )
+          await updatePullRequests(conflicting)
+        }
+        if (stop.signal.aborted) break
+
+        // A pull request is addressed once a run, and not while it conflicts.
+        const sentBack = openFactoryPullRequests(names, readyLabel).filter(
+          (pr) =>
+            !reviewOutcomes.has(pr.number) &&
+            (updates.get(pr.number)?.status ?? "updated") === "updated"
         )
-        break
-      case "interrupted":
-        console.log(`  … PR #${number}: not updated: ${update.reason}`)
-        break
+        if (sentBack.length > 0) {
+          console.log(
+            `${sentBack.length} pull request(s) sent back for review:`
+          )
+          await addressPullRequests(sentBack)
+        }
+        if (stop.signal.aborted) break
+
+        const candidates = loadTickets(factory, done, onlyIssues)
+        if (candidates.length === 0) {
+          console.log("No open, unblocked tickets. Exiting.")
+          break
+        }
+
+        // One ticket, or tickets you named, need no planner.
+        const tickets =
+          candidates.length <= 1 || onlyIssues.size > 0
+            ? candidates
+            : await plan(factory, candidates, stop.signal)
+        if (tickets.length === 0) {
+          console.log("The planner chose no tickets. Exiting.")
+          break
+        }
+        console.log(`${tickets.length} ticket(s), at most ${parallel} at once:`)
+        for (const t of tickets)
+          console.log(`  #${t.number}: ${t.title} → ${t.branch}`)
+
+        await Promise.all(
+          tickets.map((ticket) =>
+            withSlot(async (slot) => {
+              done.add(ticket.number)
+              outcomes.set(
+                ticket.number,
+                stop.signal.aborted
+                  ? { status: "interrupted", reason: "The run stopped first." }
+                  : await runTicket(factory, ticket, slot, stop)
+              )
+            })
+          )
+        )
+
+        // Tickets you named run once.
+        if (onlyIssues.size > 0) break
+      }
     }
-  }
-  for (const [number, address] of reviewOutcomes) {
-    switch (address.status) {
-      case "addressed":
-        console.log(
-          `  ✎ PR #${number}: review addressed: ${address.commits} commit(s), ${address.replies} reply(ies), ${address.comments} comment(s)`
-        )
-        break
-      case "nothing to do":
-        console.log(`  ✎ PR #${number}: nothing actionable, commented`)
-        break
-      case "failed":
-        console.log(
-          `  ✗ PR #${number}: review not addressed, commented: ${address.reason}`
-        )
-        break
-      case "interrupted":
-        console.log(
-          `  … PR #${number}: interrupted, still ${readyLabel}: ${address.reason}`
-        )
-        break
+
+    const runOne = async () => {
+      if (onlyUpdate !== undefined) {
+        const pr = onePullRequest(onlyUpdate)
+        if (pr) await updatePullRequests([pr])
+      } else if (onlyAddress !== undefined) {
+        const pr = onePullRequest(onlyAddress)
+        if (pr) await addressPullRequests([pr])
+      } else {
+        await runWaves()
+      }
     }
-  }
-  for (const [number, outcome] of outcomes) {
-    switch (outcome.status) {
-      case "ready":
-        console.log(
-          `  ✓ #${number}: CI passes, ready for review: ${outcome.pullRequest}`
-        )
-        break
-      case "handed-off":
-        console.log(
-          `  → #${number}: relabelled ${humanLabel}: ${outcome.reason}`
-        )
-        break
-      case "interrupted":
-        console.log(
-          `  … #${number}: interrupted, still ${readyLabel}: ${outcome.reason}`
-        )
-        break
+
+    startServices(factory)
+    try {
+      await runOne()
+    } finally {
+      stopServices(factory)
     }
+
+    console.log("\n=== Summary ===\n")
+    // Why the run stopped early, such as the subscription's limit and when it
+    // resets: what's left keeps its label for a later run.
+    if (stop.signal.aborted) {
+      const why: unknown = stop.signal.reason
+      console.log(`  ■ ${why instanceof Error ? why.message : String(why)}`)
+    }
+    for (const [number, update] of updates) {
+      switch (update.status) {
+        case "updated":
+          console.log(
+            `  ↻ PR #${number}: ${baseBranch} merged in, ${update.merge}`
+          )
+          break
+        case "failed":
+          console.log(
+            `  ✗ PR #${number}: not updated, commented: ${update.reason}`
+          )
+          break
+        case "interrupted":
+          console.log(`  … PR #${number}: not updated: ${update.reason}`)
+          break
+      }
+    }
+    for (const [number, address] of reviewOutcomes) {
+      switch (address.status) {
+        case "addressed":
+          console.log(
+            `  ✎ PR #${number}: review addressed: ${address.commits} commit(s), ${address.replies} reply(ies), ${address.comments} comment(s)`
+          )
+          break
+        case "nothing to do":
+          console.log(`  ✎ PR #${number}: nothing actionable, commented`)
+          break
+        case "failed":
+          console.log(
+            `  ✗ PR #${number}: review not addressed, commented: ${address.reason}`
+          )
+          break
+        case "interrupted":
+          console.log(
+            `  … PR #${number}: interrupted, still ${readyLabel}: ${address.reason}`
+          )
+          break
+      }
+    }
+    for (const [number, outcome] of outcomes) {
+      switch (outcome.status) {
+        case "ready":
+          console.log(
+            `  ✓ #${number}: CI passes, ready for review: ${outcome.pullRequest}`
+          )
+          break
+        case "handed-off":
+          console.log(
+            `  → #${number}: relabelled ${humanLabel}: ${outcome.reason}`
+          )
+          break
+        case "interrupted":
+          console.log(
+            `  … #${number}: interrupted, still ${readyLabel}: ${outcome.reason}`
+          )
+          break
+      }
+    }
+    if (outcomes.size === 0 && updates.size === 0 && reviewOutcomes.size === 0)
+      console.log("  Nothing ran.")
+  } finally {
+    for (const line of runUsage.summary()) console.log(line)
   }
-  if (outcomes.size === 0 && updates.size === 0 && reviewOutcomes.size === 0)
-    console.log("  Nothing ran.")
-  for (const line of runUsage.summary()) console.log(line)
 }
