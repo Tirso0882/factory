@@ -69,9 +69,9 @@ export type Limits = {
   ciFixIterations: number
   /** CI fixes a ticket gets before it goes to a person. */
   maxCiFixes: number
-  /** Fixes a ticket gets when the checks the host runs in its sandbox fail,
-   *  after the implementer and again after the reviewer, before it goes to
-   *  a person. */
+  /** Fixes the implementer gets each time the host runs the checks in the
+   *  sandbox, after the implementer and after the reviewer, before a check
+   *  that still fails sends the ticket to a person. */
   maxCheckFixes: number
   /** Iterations the review addresser gets. */
   addressIterations: number
@@ -160,8 +160,8 @@ export type FactoryConfig = {
   limits?: Partial<Limits>
   timeouts?: Partial<Timeouts>
   retries?: Partial<Retries>
-  /** Quality gates: the agents run them before they commit, and so does
-   *  `factory check`. */
+  /** Quality gates: the host runs them in the sandbox after the implementer
+   *  and the reviewer, and so does `factory check`. */
   checks?: readonly Check[]
   /** Environment health, such as dependencies installed or services
    *  answering. Only `factory check` runs them. */
