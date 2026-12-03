@@ -45,6 +45,7 @@ describe("resolveFactory", () => {
       implementIterations: 10,
       ciFixIterations: 5,
       maxCiFixes: 2,
+      maxCheckFixes: 2,
       addressIterations: 5,
     })
   })

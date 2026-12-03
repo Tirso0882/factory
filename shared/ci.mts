@@ -24,8 +24,10 @@ const FAILED = new Set([
 /** CI on a commit, once every check finished. */
 export type CiResult = { passed: true } | { passed: false; log: string }
 
-const MAX_LOG_CHARS_PER_CHECK = 12_000
-const MAX_LOG_CHARS = 40_000
+/** How much of a failed check's log an agent gets, newest lines kept: for
+ *  each check, and in all. */
+export const MAX_LOG_CHARS_PER_CHECK = 12_000
+export const MAX_LOG_CHARS = 40_000
 
 /** The failed steps' output for each failed check, newest lines kept. */
 const failureLog = (failed: CheckRun[]) => {

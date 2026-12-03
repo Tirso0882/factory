@@ -16,15 +16,15 @@ Here is the issue, your maintainer's comments on it and its parent issue, fetche
 
 </issue>
 
-# CI FAILURE
+# FAILED CHECKS
 
-<ci-failure>
+<failed-checks>
 
-{{CI_FAILURE}}
+{{FAILURE}}
 
-</ci-failure>
+</failed-checks>
 
-If there is a failure above, a previous attempt pushed this branch and CI failed on it. Fix what the log shows, reproduce it locally first where you can, and don't redo work that's already done.
+If there is a failure above, a previous session built this branch and a check failed on it: either the host ran the checks in this sandbox, or CI ran them on the pushed branch. Fix what the output shows, reproduce it locally first where you can, and don't redo work that's already done.
 
 # WHERE THINGS ARE
 
@@ -61,9 +61,9 @@ Test behaviour through public interfaces, not implementation details. Look at th
 
 These are the project's checks. The sandbox is set up to run all of them.
 
-While you work, run the narrowest check that covers your change, such as one package's tests. Before your last commit, run every check and make sure each one passes:
-
 {{CHECKS}}
+
+While you work, run the narrowest check that covers your change, such as one test file or one package's tests. Don't spend your turns on full runs of every check: when you finish, the host runs every check itself, and sends you back with the output of any that fails.
 
 If `AGENTS.md` or `CLAUDE.md` names other commands for the kind of change you made, such as a build, run them too. Leave to CI what needs Docker, which the sandbox doesn't have.
 
@@ -90,6 +90,6 @@ When you finish, the host asks whether you're done or blocked. If you're blocked
 
 # DONE
 
-When every behaviour the issue asks for is built, committed and passing every check, output <promise>COMPLETE</promise>.
+When every behaviour the issue asks for is built, committed and passing the checks that cover it, output <promise>COMPLETE</promise>.
 
 {{INSTRUCTIONS}}

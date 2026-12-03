@@ -16,7 +16,9 @@
 //   Implement  Each issue gets a sandbox (the host's own: bwrap or seatbelt)
 //              on `factory/issue-<n>`, branched from origin/main. The
 //              implementer builds it and the reviewer checks it against the
-//              coding standards and the issue.
+//              coding standards and the issue. After each, the host runs the
+//              checks in the sandbox; on a failure the implementer gets their
+//              output, up to `limits.maxCheckFixes` times.
 //   Publish    A writer drafts the pull request body, with the `pr` skill if
 //              the config lists it, and the host pushes the branch and opens
 //              the pull request.

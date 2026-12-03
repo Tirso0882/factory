@@ -1,5 +1,7 @@
-// Phases 2 to 4 for one ticket: implement, review, publish, CI. It ends with a
-// pull request whose CI passes, or with the ticket handed to a person.
+// Phases 2 to 4 for one ticket: implement, review, publish, CI, with the
+// checks run in the sandbox after the implementer and after the reviewer. It
+// ends with a pull request whose CI passes, or with the ticket handed to a
+// person.
 
 import { openSandbox, setUpSandbox } from "./environment.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
@@ -21,9 +23,10 @@ import {
   remoteHead,
 } from "./shared/host.mts"
 import {
-  NO_CI_FAILURE,
+  NO_FAILURE,
   implement,
   untilCiPasses,
+  untilSandboxChecksPass,
 } from "./workflows/implement/implement.mts"
 import { publish } from "./workflows/publish/publish.mts"
 import { review } from "./workflows/review/review.mts"
@@ -66,15 +69,17 @@ const buildTicket = async (
       factory,
       box,
       ticket,
-      NO_CI_FAILURE,
+      NO_FAILURE,
       factory.limits.implementIterations,
       signal
     )
     if (!isAheadOfBase(factory.names.baseRef, ticket.branch)) {
       throw new TicketFailure("The implementer finished without a commit.")
     }
+    await untilSandboxChecksPass(factory, box, ticket, signal)
 
     const report = await review(factory, box, ticket, signal)
+    await untilSandboxChecksPass(factory, box, ticket, signal)
     const pullRequest = await publish(
       factory,
       box,

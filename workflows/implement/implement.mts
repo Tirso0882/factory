@@ -1,5 +1,6 @@
-// The implementer builds the ticket on its branch, or fixes a CI failure.
-// `untilCiPasses` is the CI fix loop for any branch the host has pushed.
+// The implementer builds the ticket on its branch, or fixes a failed check.
+// `untilSandboxChecksPass` is the fix loop for the checks the host runs in
+// the sandbox, `untilCiPasses` the one for any branch the host has pushed.
 
 import { join } from "node:path"
 import type { Sandbox } from "@ai-hero/sandcastle"
@@ -7,6 +8,7 @@ import {
   DONE_OR_BLOCKED,
   DONE_OR_BLOCKED_PROMPT,
 } from "../../shared/answers.mts"
+import { untilChecksPass } from "../../shared/checks.mts"
 import { waitForChecks } from "../../shared/ci.mts"
 import { agentFor } from "../../shared/agents.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
@@ -16,13 +18,13 @@ import { git, push } from "../../shared/host.mts"
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
 
-export const NO_CI_FAILURE = "None: this is the first attempt."
+export const NO_FAILURE = "None: this is the first attempt."
 
 export const implement = async (
   factory: ResolvedFactory,
   box: Pick<Sandbox, "run">,
   ticket: Ticket,
-  ciFailure: string,
+  failure: string,
   maxIterations: number,
   signal: AbortSignal
 ) => {
@@ -35,7 +37,7 @@ export const implement = async (
     promptFile: join(import.meta.dirname, "prompt.md"),
     promptArgs: {
       ...ticketArgs(factory.names, ticket),
-      CI_FAILURE: ciFailure,
+      FAILURE: failure,
       ...factory.prompts.implement,
     },
     maxIterations,
@@ -55,6 +57,44 @@ export const implement = async (
   if (output.status === "blocked") {
     throw new TicketFailure(`The implementer stopped: ${output.reason}`)
   }
+}
+
+/**
+ * Run every check in the ticket's sandbox. On a failure the implementer gets
+ * the failed checks' output, up to `limits.maxCheckFixes` times.
+ */
+export const untilSandboxChecksPass = async (
+  factory: ResolvedFactory,
+  box: Pick<Sandbox, "run" | "exec">,
+  ticket: Ticket,
+  signal: AbortSignal
+) => {
+  const { maxCheckFixes, ciFixIterations } = factory.limits
+  await untilChecksPass(
+    box,
+    factory.checks,
+    maxCheckFixes,
+    signal,
+    async (failure, attempt) => {
+      console.log(
+        `  #${ticket.number}: the checks failed. Fix attempt ${attempt}/${maxCheckFixes}.`
+      )
+      const sha = git("rev-parse", ticket.branch)
+      await implement(
+        factory,
+        box,
+        ticket,
+        `The host ran the checks in this sandbox after the last session.\n\n${failure}`,
+        ciFixIterations,
+        signal
+      )
+      if (git("rev-parse", ticket.branch) === sha) {
+        throw new TicketFailure(
+          "The checks failed, and the implementer committed no fix."
+        )
+      }
+    }
+  )
 }
 
 /**
@@ -80,7 +120,14 @@ export const untilCiPasses = async (
     console.log(
       `  #${ticket.number}: CI failed. Fix attempt ${fixes + 1}/${maxCiFixes}.`
     )
-    await implement(factory, box, ticket, ci.log, ciFixIterations, signal)
+    await implement(
+      factory,
+      box,
+      ticket,
+      `CI failed on the pushed branch.\n\n${ci.log}`,
+      ciFixIterations,
+      signal
+    )
     if (git("rev-parse", ticket.branch) === sha) {
       throw new TicketFailure(
         "CI failed, and the implementer committed no fix."

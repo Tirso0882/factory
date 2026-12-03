@@ -64,10 +64,15 @@ export type Limits = {
   /** Each implementer iteration is a fresh session that picks up from the
    *  branch's commits. Ten is plenty for a ticket sized for one agent. */
   implementIterations: number
-  /** Iterations the implementer gets for each CI fix. */
+  /** Iterations the implementer gets for each fix of a failed check, CI's
+   *  or the host's. */
   ciFixIterations: number
   /** CI fixes a ticket gets before it goes to a person. */
   maxCiFixes: number
+  /** Fixes the implementer gets each time the host runs the checks in the
+   *  sandbox, after the implementer and after the reviewer, before a check
+   *  that still fails sends the ticket to a person. */
+  maxCheckFixes: number
   /** Iterations the review addresser gets. */
   addressIterations: number
 }
@@ -155,8 +160,8 @@ export type FactoryConfig = {
   limits?: Partial<Limits>
   timeouts?: Partial<Timeouts>
   retries?: Partial<Retries>
-  /** Quality gates: the agents run them before they commit, and so does
-   *  `factory check`. */
+  /** Quality gates: the host runs them in the sandbox after the implementer
+   *  and the reviewer, and so does `factory check`. */
   checks?: readonly Check[]
   /** Environment health, such as dependencies installed or services
    *  answering. Only `factory check` runs them. */
@@ -439,6 +444,7 @@ const DEFAULT_LIMITS: Limits = {
   implementIterations: 10,
   ciFixIterations: 5,
   maxCiFixes: 2,
+  maxCheckFixes: 2,
   addressIterations: 5,
 }
 
