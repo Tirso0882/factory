@@ -220,7 +220,7 @@ describe("usage", () => {
 })
 
 describe("sessionLogging", () => {
-  it("appends the session's raw stream lines to its log", () => {
+  it("turns on raw stream lines in the session's log file", () => {
     const logging = sessionLogging(
       "/work/goods/.factory/logs",
       "factory/issue-42",
