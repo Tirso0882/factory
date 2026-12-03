@@ -43,6 +43,8 @@ How commits in this repo read:
 
 If the branch already has commits, a previous session started this issue. Read them and the diff (`git diff {{BASE_REF}}...HEAD`), then carry on from there.
 
+A `wip(factory)` commit holds what an interrupted session left uncommitted: unreviewed, maybe half-done or broken. Check it before you build on it, and fix or drop what doesn't hold up.
+
 # HOW TO WORK
 
 Explore first: the code the issue touches, and the tests next to it.

@@ -13,6 +13,7 @@ import {
 import type { Ticket } from "./shared/tickets.mts"
 import {
   HostError,
+  commitWorkInProgress,
   discardWorktree,
   isAheadOfBase,
   remoteHead,
@@ -25,6 +26,25 @@ import {
 import { publish } from "./workflows/publish/publish.mts"
 import { review } from "./workflows/review/review.mts"
 
+/**
+ * Commit what a stopped session left uncommitted, before the sandbox closes
+ * and takes the worktree with it. It never hides the error that stopped it.
+ */
+const keepWorkInProgress = (worktree: string, ticket: Ticket) => {
+  try {
+    if (commitWorkInProgress(worktree, ticket.number)) {
+      console.warn(
+        `  Committed the uncommitted work on ${ticket.branch} as work in progress.`
+      )
+    }
+  } catch (error) {
+    console.error(
+      `  Couldn't commit the uncommitted work on ${ticket.branch}:`,
+      error
+    )
+  }
+}
+
 const buildTicket = async (
   factory: ResolvedFactory,
   ticket: Ticket,
@@ -32,38 +52,43 @@ const buildTicket = async (
   signal: AbortSignal,
   progress: { pullRequest?: string }
 ): Promise<string> => {
-  discardWorktree(ticket.branch)
+  discardWorktree(ticket.branch, ticket.number)
   // Where GitHub has the branch now, so no push overwrites what a person
   // pushes to it during the run.
   const onGitHub = remoteHead(ticket.branch)
   await using box = await openSandbox(factory, ticket.branch, slot)
-  await setUpSandbox(factory, box)
+  try {
+    await setUpSandbox(factory, box)
 
-  await implement(
-    factory,
-    box,
-    ticket,
-    NO_CI_FAILURE,
-    factory.limits.implementIterations,
-    signal
-  )
-  if (!isAheadOfBase(factory.names.baseRef, ticket.branch)) {
-    throw new TicketFailure("The implementer finished without a commit.")
+    await implement(
+      factory,
+      box,
+      ticket,
+      NO_CI_FAILURE,
+      factory.limits.implementIterations,
+      signal
+    )
+    if (!isAheadOfBase(factory.names.baseRef, ticket.branch)) {
+      throw new TicketFailure("The implementer finished without a commit.")
+    }
+
+    const report = await review(factory, box, ticket, signal)
+    const pullRequest = await publish(
+      factory,
+      box,
+      ticket,
+      report,
+      onGitHub,
+      signal
+    )
+    progress.pullRequest = pullRequest
+
+    await untilCiPasses(factory, box, ticket, signal)
+    return pullRequest
+  } catch (error) {
+    keepWorkInProgress(box.worktreePath, ticket)
+    throw error
   }
-
-  const report = await review(factory, box, ticket, signal)
-  const pullRequest = await publish(
-    factory,
-    box,
-    ticket,
-    report,
-    onGitHub,
-    signal
-  )
-  progress.pullRequest = pullRequest
-
-  await untilCiPasses(factory, box, ticket, signal)
-  return pullRequest
 }
 
 export type Outcome =
