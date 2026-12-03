@@ -76,7 +76,7 @@ A ticket or pull request carries the `factory:in-progress` label while a run wor
 
 Only issues and reviews from the repo's owner are acted on. The pull requests the factory opens carry the `factory` label.
 
-Worktrees branch from `origin/main`, so you can start a run from any branch, even with uncommitted work. If you push to a factory branch during a run, your commit is kept and the ticket waits for the next run. A ticket gets 3 hours (`timeouts.ticketMs`) before it goes to `ready-for-human`. Agent logs are in `.factory/logs/`. Ctrl-C stops the agents and cleans up; a second Ctrl-C quits at once.
+Worktrees branch from `origin/main`, so you can start a run from any branch, even with uncommitted work. If you push to a factory branch during a run, your commit is kept and the ticket waits for the next run. A ticket gets 3 hours (`timeouts.ticketMs`) before it goes to `ready-for-human`. Agent logs are in `.factory/logs/`. Ctrl-C stops the agents and cleans up; a second Ctrl-C quits at once. An agent that can't log in, or one that hits the subscription's usage limit, stops the run the same way: what's in flight and what hasn't started keep `ready-for-agent`, and the summary says when the limit resets.
 
 ## Writing a ticket
 
