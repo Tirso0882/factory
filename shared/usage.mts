@@ -26,18 +26,18 @@ export interface RateLimit {
   readonly resetsAt?: number
 }
 
-type Line =
+type StreamFact =
   | { type: "init"; id: string }
   | { type: "result"; costUsd: number; turns: number; models: string[] }
   | { type: "rate-limit"; rateLimit: RateLimit }
 
-const record = (value: unknown): Record<string, unknown> | undefined =>
+const asObject = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null
     ? (value as Record<string, unknown>)
     : undefined
 
 /** The usage facts in one stream-json line, if it has any. */
-const parseLine = (line: string): Line | undefined => {
+const parseLine = (line: string): StreamFact | undefined => {
   if (!line.startsWith("{")) return undefined
   let parsed: unknown
   try {
@@ -45,7 +45,7 @@ const parseLine = (line: string): Line | undefined => {
   } catch {
     return undefined
   }
-  const obj = record(parsed)
+  const obj = asObject(parsed)
   if (obj?.type === "system" && obj.subtype === "init") {
     return typeof obj.session_id === "string"
       ? { type: "init", id: obj.session_id }
@@ -60,10 +60,10 @@ const parseLine = (line: string): Line | undefined => {
       type: "result",
       costUsd: obj.total_cost_usd,
       turns: obj.num_turns,
-      models: Object.keys(record(obj.modelUsage) ?? {}),
+      models: Object.keys(asObject(obj.modelUsage) ?? {}),
     }
   }
-  const info = record(obj?.rate_limit_info)
+  const info = asObject(obj?.rate_limit_info)
   if (obj?.type === "rate_limit_event" && typeof info?.status === "string") {
     return {
       type: "rate-limit",
