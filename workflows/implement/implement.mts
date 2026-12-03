@@ -9,7 +9,8 @@ import {
 } from "../../shared/answers.mts"
 import { waitForChecks } from "../../shared/ci.mts"
 import { agentFor } from "../../shared/agents.mts"
-import { type ResolvedFactory, logFile } from "../../shared/factory.mts"
+import type { ResolvedFactory } from "../../shared/factory.mts"
+import { sessionLogging } from "../../shared/usage.mts"
 import { TicketFailure } from "../../shared/failures.mts"
 import { git, push } from "../../shared/host.mts"
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
@@ -39,7 +40,13 @@ export const implement = async (
     },
     maxIterations,
     idleTimeoutSeconds: 1800,
-    logging: logFile(factory.logDir, ticket.branch, name),
+    logging: sessionLogging(
+      factory.logDir,
+      ticket.branch,
+      name,
+      label,
+      "implementer"
+    ),
     retries: factory.retries,
     signal,
     output: DONE_OR_BLOCKED,

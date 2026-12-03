@@ -10,8 +10,8 @@ import {
   type ResolvedFactory,
   type ResolvedNames,
   limitText,
-  logFile,
 } from "../../shared/factory.mts"
+import { sessionLogging } from "../../shared/usage.mts"
 import {
   DONE_OR_BLOCKED,
   DONE_OR_BLOCKED_PROMPT,
@@ -121,7 +121,13 @@ const resolveConflicts = async (
     },
     maxIterations: 1,
     idleTimeoutSeconds: 1800,
-    logging: logFile(factory.logDir, pr.headRefName, name),
+    logging: sessionLogging(
+      factory.logDir,
+      pr.headRefName,
+      name,
+      label,
+      "branchUpdater"
+    ),
     retries: factory.retries,
     signal,
     output: DONE_OR_BLOCKED,

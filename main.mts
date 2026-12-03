@@ -62,6 +62,7 @@ import {
 } from "./shared/github.mts"
 import { git } from "./shared/host.mts"
 import type { FactoryPullRequest } from "./shared/pull-requests.mts"
+import { runUsage } from "./shared/usage.mts"
 import { type Outcome, runTicket } from "./ticket.mts"
 import {
   type AddressOutcome,
@@ -398,4 +399,5 @@ export const runFactory = async (
   }
   if (outcomes.size === 0 && updates.size === 0 && reviewOutcomes.size === 0)
     console.log("  Nothing ran.")
+  for (const line of runUsage.summary()) console.log(line)
 }

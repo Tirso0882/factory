@@ -5,7 +5,8 @@ import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
 import { sandbox } from "../../environment.mts"
 import { agentFor } from "../../shared/agents.mts"
-import { type ResolvedFactory, logFile } from "../../shared/factory.mts"
+import type { ResolvedFactory } from "../../shared/factory.mts"
+import { sessionLogging } from "../../shared/usage.mts"
 import { withRetry } from "../../shared/failures.mts"
 import { openFactoryPullRequests } from "../../shared/github.mts"
 import type { Ticket } from "../../shared/tickets.mts"
@@ -51,7 +52,13 @@ export const plan = async (
         },
         maxIterations: 1, // structured output requires a single iteration
         idleTimeoutSeconds: 1800,
-        logging: logFile(factory.logDir, names.plannerBranch, "planner"),
+        logging: sessionLogging(
+          factory.logDir,
+          names.plannerBranch,
+          "planner",
+          "run",
+          "planner"
+        ),
         signal,
         output: sandcastle.Output.object({
           tag: "plan",
