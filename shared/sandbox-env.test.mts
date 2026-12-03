@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { execFileSync, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -12,28 +12,10 @@ import {
 } from "@ai-hero/sandcastle"
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap"
 import { envOutOfArgv } from "./sandbox-env.mts"
+import { tempRepo, withoutBwrap } from "./test-repo.mts"
 
 /** A value no shell quoting gets right by accident. */
 const TRICKY = `it's "$HOME" \`id\` \\ ${"\n"}second line`
-
-/** A throwaway repo with one commit, for createSandbox() to branch from. */
-const tempRepo = () => {
-  const dir = mkdtempSync(join(tmpdir(), "sandbox-env-repo-"))
-  const git = (...args: string[]) =>
-    execFileSync("git", ["-C", dir, ...args], { stdio: "ignore" })
-  git("init", "--quiet", "--initial-branch=main")
-  git(
-    "-c",
-    "user.name=test",
-    "-c",
-    "user.email=test@example.com",
-    "commit",
-    "--quiet",
-    "--allow-empty",
-    "--message=init"
-  )
-  return dir
-}
 
 /** Run `use` on a sandbox from `provider` in a throwaway repo. */
 const inSandbox = async <T,>(
@@ -130,23 +112,10 @@ describe("envOutOfArgv", () => {
   })
 })
 
-/** Whether bwrap can start here (Ubuntu's AppArmor may stop it). */
-const bwrapUsable = () => {
-  try {
-    execFileSync("bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" })
-    return true
-  } catch {
-    return false
-  }
-}
-
 describe(
   "envOutOfArgv around the real bwrap()",
   {
-    skip:
-      process.platform !== "linux" || !bwrapUsable()
-        ? "needs a Linux host where bwrap can start"
-        : false,
+    skip: withoutBwrap(),
   },
   () => {
     it("keeps a canary out of every process's cmdline while the sandbox runs", async () => {
