@@ -4,6 +4,11 @@ on:
   pull_request:
   push:
     branches: [main]
+  # seatbelt's macOS runner can queue for a long time, so it runs only here:
+  # each Monday, and on demand (Actions → CI → Run workflow).
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -73,18 +78,16 @@ jobs:
   # `factory check --quick` on this repo's config, inside the host's real
   # sandbox: bwrap on Linux, seatbelt on macOS. No agent runs, so no token or
   # secret is needed. A sandbox that can't start fails the check; nothing
-  # skips it.
+  # skips it. Pull requests and pushes check bwrap only; the weekly and manual
+  # runs check seatbelt too, so sandbox-seatbelt isn't a required check.
   sandbox:
     name: sandbox-${{ matrix.sandbox }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - sandbox: bwrap
-            os: ubuntu-24.04
-          - sandbox: seatbelt
-            os: macos-latest # macOS 14 or later, which seatbelt needs
-    runs-on: ${{ matrix.os }}
+        sandbox: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["bwrap", "seatbelt"]' || '["bwrap"]') }}
+    # macos-latest for seatbelt: it needs macOS 14 or later.
+    runs-on: ${{ matrix.sandbox == 'bwrap' && 'ubuntu-24.04' || 'macos-latest' }}
     timeout-minutes: 15
     env:
       # A host secret the env-leak check must keep out of the sandbox.

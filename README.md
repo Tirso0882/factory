@@ -138,4 +138,4 @@ npm run api:check   # Check api/factory.api.md, the public config API
 npm run api:report  # Rewrite it after changing what index.mts exports
 ```
 
-The factory builds its own tickets: file an issue here, label it `ready-for-agent`, and run `factory`. CI also runs `factory check --quick` in the real sandbox, on bwrap and seatbelt. Releases are cut by release-please and published to npm by CI.
+The factory builds its own tickets: file an issue here, label it `ready-for-agent`, and run `factory`. CI also runs `factory check --quick` in the real sandbox: on bwrap for every change, and on seatbelt each week or when run by hand. Releases are cut by release-please and published to npm by CI.
