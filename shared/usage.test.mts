@@ -1,0 +1,237 @@
+import { describe, it } from "node:test"
+import assert from "node:assert/strict"
+import { createUsage, sessionLogging } from "./usage.mts"
+
+// Lines as `claude --print --output-format stream-json` writes them, cut down
+// to the fields the factory reads.
+const init = (session: string) =>
+  JSON.stringify({ type: "system", subtype: "init", session_id: session })
+const assistant = JSON.stringify({
+  type: "assistant",
+  message: { content: [{ type: "text", text: "Done." }] },
+})
+const result = (session: string, cost: number, turns: number) =>
+  JSON.stringify({
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    num_turns: turns,
+    result: "Done.",
+    session_id: session,
+    total_cost_usd: cost,
+    modelUsage: {
+      "claude-opus-5-5": {
+        inputTokens: 1200,
+        outputTokens: 300,
+        costUSD: cost,
+      },
+    },
+  })
+
+const raw = (line: string) => ({
+  type: "raw" as const,
+  line,
+  iteration: 1,
+  timestamp: new Date(0),
+})
+
+const feed = (
+  record: (event: ReturnType<typeof raw>) => void,
+  lines: string[]
+) => {
+  for (const line of lines) record(raw(line))
+}
+
+describe("usage", () => {
+  it("reads a session's cost, turns and models from its result line", () => {
+    const usage = createUsage(() => {})
+    feed(usage.record("#42", "implementer", "implementer #42"), [
+      init("a"),
+      assistant,
+      result("a", 1.25, 12),
+    ])
+    assert.deepEqual(usage.sessions(), [
+      {
+        subject: "#42",
+        role: "implementer",
+        id: "a",
+        costUsd: 1.25,
+        turns: 12,
+        models: ["claude-opus-5-5"],
+      },
+    ])
+  })
+
+  it("leaves a session killed before its result line unknown", () => {
+    const usage = createUsage(() => {})
+    feed(usage.record("#42", "reviewer", "reviewer #42"), [
+      init("b"),
+      assistant,
+    ])
+    assert.deepEqual(usage.sessions(), [
+      { subject: "#42", role: "reviewer", id: "b" },
+    ])
+  })
+
+  it("counts a resumed session once, at its last totals", () => {
+    const usage = createUsage(() => {})
+    // The answer run resumes the work's session, and its result line counts
+    // the work's calls again.
+    const record = usage.record("#42", "implementer", "implementer #42")
+    feed(record, [init("a"), result("a", 1.25, 12)])
+    feed(record, [init("c"), result("c", 0.5, 4)])
+    feed(record, [init("a"), result("a", 1.4, 13)])
+    assert.deepEqual(
+      usage
+        .sessions()
+        .map(({ id, costUsd, turns }) => ({ id, costUsd, turns })),
+      [
+        { id: "a", costUsd: 1.4, turns: 13 },
+        { id: "c", costUsd: 0.5, turns: 4 },
+      ]
+    )
+  })
+
+  it("logs each rate limit event with the session's name and keeps the last", () => {
+    const logged: string[] = []
+    const usage = createUsage((line) => logged.push(line))
+    const rateLimit = (status: string, utilization: number) =>
+      JSON.stringify({
+        type: "rate_limit_event",
+        rate_limit_info: { status, resetsAt: 1796310000, utilization },
+        uuid: "u",
+        session_id: "a",
+      })
+    feed(usage.record("#42", "implementer", "implementer #42"), [
+      init("a"),
+      rateLimit("allowed", 0.5),
+      rateLimit("allowed_warning", 0.82),
+      result("a", 1.25, 12),
+    ])
+    assert.deepEqual(logged, [
+      "  implementer #42: rate limit allowed, utilization 0.5, resets at 1796310000",
+      "  implementer #42: rate limit allowed_warning, utilization 0.82, resets at 1796310000",
+    ])
+    assert.deepEqual(usage.sessions()[0]?.rateLimit, {
+      status: "allowed_warning",
+      utilization: 0.82,
+      resetsAt: 1796310000,
+    })
+  })
+
+  it("logs a rate limit event without utilization or reset time", () => {
+    const logged: string[] = []
+    const usage = createUsage((line) => logged.push(line))
+    feed(usage.record("run", "planner", "planner"), [
+      init("p"),
+      JSON.stringify({
+        type: "rate_limit_event",
+        rate_limit_info: { status: "allowed" },
+      }),
+    ])
+    assert.deepEqual(logged, ["  planner: rate limit allowed"])
+  })
+
+  it("sums cost and turns per ticket, per role and for the run", () => {
+    const usage = createUsage(() => {})
+    feed(usage.record("run", "planner", "planner"), [
+      init("p"),
+      result("p", 0.1, 2),
+    ])
+    feed(usage.record("#42", "implementer", "implementer #42"), [
+      init("a"),
+      result("a", 1.25, 12),
+    ])
+    feed(usage.record("#42", "reviewer", "reviewer #42"), [
+      init("b"),
+      result("b", 0.5, 6),
+    ])
+    feed(usage.record("#43", "implementer", "implementer #43"), [
+      init("c"),
+      result("c", 2, 20),
+    ])
+    assert.deepEqual(usage.summary(), [
+      "  Usage, as Claude Code estimates it:",
+      "    run: $0.10, 2 turns",
+      "    #42: $1.75, 18 turns",
+      "    #43: $2.00, 20 turns",
+      "    planner: $0.10, 2 turns",
+      "    implementer: $3.25, 32 turns",
+      "    reviewer: $0.50, 6 turns",
+      "    Total: $3.85, 40 turns",
+    ])
+  })
+
+  it("reports a session with no result line as unknown, not as zero", () => {
+    const usage = createUsage(() => {})
+    feed(usage.record("#42", "implementer", "implementer #42"), [
+      init("a"),
+      result("a", 1.25, 12),
+    ])
+    feed(usage.record("#42", "reviewer", "reviewer #42"), [
+      init("b"),
+      assistant,
+    ])
+    assert.deepEqual(usage.summary(), [
+      "  Usage, as Claude Code estimates it:",
+      "    #42: $1.25, 12 turns, and 1 session unknown",
+      "    implementer: $1.25, 12 turns",
+      "    reviewer: unknown (1 session)",
+      "    Total: $1.25, 12 turns, and 1 session unknown",
+    ])
+  })
+
+  it("puts the last rate limit seen in the summary", () => {
+    const usage = createUsage(() => {})
+    const rateLimit = (utilization: number) =>
+      JSON.stringify({
+        type: "rate_limit_event",
+        rate_limit_info: { status: "allowed", utilization },
+      })
+    feed(usage.record("#42", "implementer", "implementer #42"), [
+      init("a"),
+      rateLimit(0.4),
+      result("a", 1, 1),
+    ])
+    feed(usage.record("#42", "reviewer", "reviewer #42"), [
+      init("b"),
+      rateLimit(0.6),
+      result("b", 1, 1),
+    ])
+    assert.equal(
+      usage.summary().at(-1),
+      "    Last seen: rate limit allowed, utilization 0.6"
+    )
+  })
+
+  it("has no summary when no session ran", () => {
+    assert.deepEqual(createUsage(() => {}).summary(), [])
+  })
+
+  it("leaves a session unknown when its resumed run was killed", () => {
+    const usage = createUsage(() => {})
+    const record = usage.record("#42", "implementer", "implementer #42")
+    feed(record, [init("a"), result("a", 1.25, 12)])
+    feed(record, [init("a"), assistant])
+    assert.deepEqual(usage.sessions(), [
+      { subject: "#42", role: "implementer", id: "a" },
+    ])
+  })
+})
+
+describe("sessionLogging", () => {
+  it("appends the session's raw stream lines to its log", () => {
+    const logging = sessionLogging(
+      "/work/goods/.factory/logs",
+      "factory/issue-42",
+      "reviewer #42",
+      "#42",
+      "reviewer"
+    )
+    assert.equal(
+      logging.path,
+      "/work/goods/.factory/logs/factory-issue-42-reviewer--42.log"
+    )
+    assert.equal(logging.verbose, true)
+  })
+})
