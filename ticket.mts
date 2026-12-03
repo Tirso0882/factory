@@ -1,8 +1,7 @@
 // Phases 2 to 4 for one ticket: implement, review, publish, CI. It ends with a
 // pull request whose CI passes, or with the ticket handed to a person.
 
-import * as sandcastle from "@ai-hero/sandcastle"
-import { sandbox, setUpSandbox } from "./environment.mts"
+import { openSandbox, setUpSandbox } from "./environment.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
 import { SandboxSetupError } from "./shared/setup.mts"
 import {
@@ -41,11 +40,7 @@ const buildTicket = async (
   // Where GitHub has the branch now, so no push overwrites what a person
   // pushes to it during the run.
   const onGitHub = remoteHead(ticket.branch)
-  await using box = await sandcastle.createSandbox({
-    branch: ticket.branch,
-    baseBranch: factory.names.baseRef,
-    sandbox: sandbox(factory, slot),
-  })
+  await using box = await openSandbox(factory, ticket.branch, slot)
   await setUpSandbox(factory, box)
 
   await implement(

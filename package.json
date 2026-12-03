@@ -19,7 +19,8 @@
     "shared/",
     "workflows/",
     "!**/*.test.mts",
-    "!shared/fake-host.mts"
+    "!shared/fake-host.mts",
+    "!shared/test-repo.mts"
   ],
   "engines": {
     "node": ">=24"

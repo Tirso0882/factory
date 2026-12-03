@@ -5,9 +5,8 @@
 // removes the label and waits for CI.
 
 import { join } from "node:path"
-import * as sandcastle from "@ai-hero/sandcastle"
 import type { Sandbox } from "@ai-hero/sandcastle"
-import { sandbox, setUpSandbox } from "../../environment.mts"
+import { openSandbox, setUpSandbox } from "../../environment.mts"
 import { FEEDBACK_ANSWER, FEEDBACK_PROMPT } from "../../shared/answers.mts"
 import { checksOn } from "../../shared/ci.mts"
 import { agentFor } from "../../shared/agents.mts"
@@ -66,7 +65,7 @@ const readIssue = (factory: ResolvedFactory, branch: string) => {
 
 const runAddresser = async (
   factory: ResolvedFactory,
-  box: Sandbox,
+  box: Pick<Sandbox, "run">,
   pr: FactoryPullRequest,
   ticket: Ticket,
   feedback: Feedback,
@@ -122,11 +121,7 @@ const addressReview = async (
   const todo = whatToAddress(feedback, ci)
   if (todo === "nothing actionable") return "nothing to do"
 
-  await using box = await sandcastle.createSandbox({
-    branch,
-    baseBranch: factory.names.baseRef,
-    sandbox: sandbox(factory, slot),
-  })
+  await using box = await openSandbox(factory, branch, slot)
   await setUpSandbox(factory, box)
   const worktree = box.worktreePath
   const before = git("-C", worktree, "rev-parse", "HEAD")

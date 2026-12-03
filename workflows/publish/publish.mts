@@ -20,7 +20,7 @@ import { REPO, host, onHost, push } from "../../shared/host.mts"
  */
 export const publish = async (
   factory: ResolvedFactory,
-  box: Sandbox,
+  box: Pick<Sandbox, "run">,
   ticket: Ticket,
   review: string,
   onGitHub: string,

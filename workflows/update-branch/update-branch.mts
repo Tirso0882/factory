@@ -3,9 +3,8 @@
 // and the host checks its merge before pushing it.
 
 import { join } from "node:path"
-import * as sandcastle from "@ai-hero/sandcastle"
 import type { Sandbox } from "@ai-hero/sandcastle"
-import { sandbox, setUpSandbox } from "../../environment.mts"
+import { openSandbox, setUpSandbox } from "../../environment.mts"
 import { agentFor } from "../../shared/agents.mts"
 import {
   type ResolvedFactory,
@@ -96,7 +95,7 @@ const hasConflictMarkers = (worktree: string, files: readonly string[]) => {
 
 const resolveConflicts = async (
   factory: ResolvedFactory,
-  box: Sandbox,
+  box: Pick<Sandbox, "run">,
   pr: FactoryPullRequest,
   issue: { number: number; text: string },
   conflicts: readonly string[],
@@ -179,11 +178,7 @@ const updateBranch = async (
   const branch = pr.headRefName
   const { baseRef } = factory.names
   const onGitHub = fetchBranch(branch)
-  await using box = await sandcastle.createSandbox({
-    branch,
-    baseBranch: baseRef,
-    sandbox: sandbox(factory, slot),
-  })
+  await using box = await openSandbox(factory, branch, slot)
   const worktree = box.worktreePath
   const before = git("-C", worktree, "rev-parse", "HEAD")
   try {

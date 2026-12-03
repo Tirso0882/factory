@@ -1,0 +1,15 @@
+name: Bubblewrap
+description: Install bwrap and let it start on Ubuntu 24.04. Fails if it still can't.
+
+# Ubuntu 24.04's AppArmor blocks the unprivileged user namespaces bwrap needs;
+# lift that on this throwaway runner. The last line fails here, outside the
+# factory, if bwrap still can't start.
+runs:
+  using: composite
+  steps:
+    - run: |
+        sudo apt-get update
+        sudo apt-get install -y bubblewrap
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        bwrap --ro-bind / / true
+      shell: bash
