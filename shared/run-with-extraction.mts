@@ -2,7 +2,7 @@
 // then a short run that resumes its session and asks for the answer as JSON in
 // a tag. Ported from Sandcastle's own factory
 // (`sandcastle/.sandcastle/agent-workflows/shared/run-with-extraction.ts`),
-// which runs on top-level `run()`. Ours runs on a `Sandbox`, and 0.14's
+// which runs on top-level `run()`. Ours runs on a `Sandbox`, and 0.18's
 // `box.run` takes `resumeSession` but not `output`, so the host reads the tag
 // and validates it here, the way `run()` does.
 
