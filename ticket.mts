@@ -11,6 +11,8 @@ import {
   markInProgress,
 } from "./shared/github.mts"
 import type { Ticket } from "./shared/tickets.mts"
+import { keepTranscripts } from "./shared/transcripts.mts"
+import { runUsage } from "./shared/usage.mts"
 import {
   HostError,
   commitWorkInProgress,
@@ -87,6 +89,14 @@ const buildTicket = async (
     return pullRequest
   } catch (error) {
     keepWorkInProgress(box.worktreePath, ticket)
+    await keepTranscripts(
+      box,
+      runUsage
+        .sessions()
+        .filter(({ subject }) => subject === `#${ticket.number}`),
+      factory.logDir,
+      ticket.branch
+    )
     throw error
   }
 }
