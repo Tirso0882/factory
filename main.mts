@@ -332,6 +332,12 @@ export const runFactory = async (
   }
 
   console.log("\n=== Summary ===\n")
+  // Why the run stopped early, such as the subscription's limit and when it
+  // resets: what's left keeps its label for a later run.
+  if (stop.signal.aborted) {
+    const why: unknown = stop.signal.reason
+    console.log(`  ■ ${why instanceof Error ? why.message : String(why)}`)
+  }
   for (const [number, update] of updates) {
     switch (update.status) {
       case "updated":

@@ -5,7 +5,7 @@ import * as sandcastle from "@ai-hero/sandcastle"
 import { sandbox } from "../../environment.mts"
 import { agentFor } from "../../shared/agents.mts"
 import { type ResolvedFactory, logFile } from "../../shared/factory.mts"
-import { isAuthFailure } from "../../shared/failures.mts"
+import { isAuthFailure, isLimitReached } from "../../shared/failures.mts"
 import { deleteBranch } from "../../shared/host.mts"
 
 export const preflight = async (
@@ -35,7 +35,9 @@ export const preflight = async (
     throw new Error(
       isAuthFailure(error)
         ? `The agent can't log in: renew CLAUDE_CODE_OAUTH_TOKEN with \`claude setup-token\`, in ${user} or in ${project}, which wins.`
-        : "The preflight agent run failed.",
+        : isLimitReached(error)
+          ? "The agent hit the subscription's usage limit: run the factory again once it resets."
+          : "The preflight agent run failed.",
       { cause: error }
     )
   } finally {

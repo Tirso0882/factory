@@ -4,11 +4,7 @@
 import { openSandbox, setUpSandbox } from "./environment.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
 import { SandboxSetupError } from "./shared/setup.mts"
-import {
-  TicketFailure,
-  isApiTrouble,
-  isAuthFailure,
-} from "./shared/failures.mts"
+import { TicketFailure, isApiTrouble, stopRunFor } from "./shared/failures.mts"
 import {
   clearInProgress,
   handToHuman,
@@ -76,9 +72,42 @@ export type Outcome =
   | { status: "interrupted"; reason: string }
 
 /**
+ * What a ticket that failed comes to. A failure every other ticket would hit
+ * too, such as the subscription's limit, stops the run through `stop`.
+ * `deadline` is the ticket's own.
+ */
+export const ticketFailed = (
+  factory: ResolvedFactory,
+  error: unknown,
+  stop: AbortController,
+  deadline: AbortSignal
+): Exclude<Outcome, { status: "ready" }> => {
+  stopRunFor(error, stop)
+  // Not the ticket's fault: leave it labelled for the next run. A failed
+  // setup counts too: its output stays in this log, never on the issue.
+  if (
+    stop.signal.aborted ||
+    error instanceof HostError ||
+    error instanceof SandboxSetupError ||
+    isApiTrouble(error)
+  ) {
+    return { status: "interrupted", reason: String(error).split("\n")[0]! }
+  }
+  // The comment is public, so it carries only the reasons written here and
+  // the implementer's own blocked reason, never raw error output.
+  const reason =
+    error instanceof TicketFailure
+      ? error.message
+      : deadline.aborted
+        ? `It ran past its ${limitText(factory.timeouts.ticketMs)} limit.`
+        : "The factory hit an unexpected error. Its log on the factory host has the details."
+  return { status: "handed-off", reason }
+}
+
+/**
  * Build one ticket in sandbox `slot`. `stop` is the whole run's: an agent that
- * can't log in stops it. The ticket carries the in-progress label while it
- * runs, whatever the outcome.
+ * can't log in, or the subscription's limit, stops it. The ticket carries the
+ * in-progress label while it runs, whatever the outcome.
  */
 export const runTicket = async (
   factory: ResolvedFactory,
@@ -101,33 +130,15 @@ export const runTicket = async (
     return { status: "ready", pullRequest }
   } catch (error) {
     console.error(`  ✗ #${ticket.number} (${ticket.branch}):`, error)
-    if (isAuthFailure(error)) {
-      stop.abort(new Error("The agent can't authenticate."))
+    const outcome = ticketFailed(factory, error, stop, deadline)
+    if (outcome.status === "handed-off") {
+      try {
+        handToHuman(factory.names, ticket, outcome.reason, progress.pullRequest)
+      } catch (labelError) {
+        console.error(`  Couldn't relabel #${ticket.number}:`, labelError)
+      }
     }
-    // Not the ticket's fault: leave it labelled for the next run. A failed
-    // setup counts too: its output stays in this log, never on the issue.
-    if (
-      stop.signal.aborted ||
-      error instanceof HostError ||
-      error instanceof SandboxSetupError ||
-      isApiTrouble(error)
-    ) {
-      return { status: "interrupted", reason: String(error).split("\n")[0]! }
-    }
-    // The comment is public, so it carries only the reasons written here and
-    // the implementer's own blocked reason, never raw error output.
-    const reason =
-      error instanceof TicketFailure
-        ? error.message
-        : deadline.aborted
-          ? `It ran past its ${limitText(factory.timeouts.ticketMs)} limit.`
-          : "The factory hit an unexpected error. Its log on the factory host has the details."
-    try {
-      handToHuman(factory.names, ticket, reason, progress.pullRequest)
-    } catch (labelError) {
-      console.error(`  Couldn't relabel #${ticket.number}:`, labelError)
-    }
-    return { status: "handed-off", reason }
+    return outcome
   } finally {
     clearInProgress(factory.names, ticket.number)
   }

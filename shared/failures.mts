@@ -1,4 +1,5 @@
-// Telling the ticket's failures from the model API's, and retrying the API's.
+// Telling the ticket's failures from the model API's, retrying the API's, and
+// stopping the run for a failure every ticket would hit.
 
 import { setTimeout as sleep } from "node:timers/promises"
 import type { Retries } from "./factory.mts"
@@ -6,14 +7,17 @@ import type { Retries } from "./factory.mts"
 /** A ticket the factory can't finish, for a reason a person should read. */
 export class TicketFailure extends Error {}
 
+/** The start of an error, the only part read: further down is agent output. */
+const head = (error: unknown) => String(error).slice(0, 500)
+
 /**
  * Trouble with the model API or the network, not with the ticket. Only the
  * start of the error is read: further down is agent output, and a ticket about
  * rate limits talks about 429s.
  */
 export const isApiTrouble = (error: unknown) =>
-  /overloaded|rate.?limit|usage limit|hit your limit|\b429\b|\b5(00|02|03|29)\b|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(
-    String(error).slice(0, 500)
+  /overloaded|rate.?limit|\b429\b|\b5(00|02|03|29)\b|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(
+    head(error)
   )
 
 /**
@@ -22,8 +26,55 @@ export const isApiTrouble = (error: unknown) =>
  */
 export const isAuthFailure = (error: unknown) =>
   /Failed to authenticate|\b401\b|invalid x-api-key|OAuth (access )?token/i.test(
-    String(error).slice(0, 500)
+    head(error)
   )
+
+/**
+ * The subscription's usage limit. It resets in hours, so a retry can't pass it
+ * and every other ticket would hit it too: the run stops. Claude Code words it
+ * "hit your limit", "hit your 5-hour limit" or "hit your session limit",
+ * depending on its version.
+ */
+export const isLimitReached = (error: unknown) =>
+  /hit your (?!rate )(?:[\w-]+ )?limit|usage limit/i.test(head(error))
+
+/** When the limit resets, as the message words it, if it says. */
+const limitResets = (error: unknown) => {
+  const start = head(error)
+  const worded = /\bresets (?:at )?([^\n·|]+)/i.exec(start)?.[1]?.trim()
+  if (worded) return worded
+  // Older Claude Code: "Claude usage limit reached|<epoch seconds>".
+  const epoch = /usage limit reached\|(\d{10})\b/i.exec(start)?.[1]
+  return epoch === undefined
+    ? undefined
+    : new Date(Number(epoch) * 1000)
+        .toISOString()
+        .replace(/T(\d\d:\d\d).*/, " $1 UTC")
+}
+
+/**
+ * Stop the whole run for a failure every other ticket would hit too: an agent
+ * that can't log in, or the subscription's limit. The reason says why, for the
+ * summary.
+ */
+export const stopRunFor = (error: unknown, stop: AbortController) => {
+  if (isAuthFailure(error)) {
+    stop.abort(
+      new Error(
+        "The agent can't log in: renew CLAUDE_CODE_OAUTH_TOKEN with `claude setup-token`."
+      )
+    )
+  } else if (isLimitReached(error)) {
+    const resets = limitResets(error)
+    stop.abort(
+      new Error(
+        resets
+          ? `The subscription limit was reached. It resets ${resets}: run the factory again then.`
+          : "The subscription limit was reached: run the factory again once it resets."
+      )
+    )
+  }
+}
 
 export const withRetry = async <T,>(
   label: string,
@@ -35,7 +86,13 @@ export const withRetry = async <T,>(
     try {
       return await run()
     } catch (error) {
-      if (attempt >= retries.agentAttempts || !isApiTrouble(error)) throw error
+      if (
+        attempt >= retries.agentAttempts ||
+        !isApiTrouble(error) ||
+        isLimitReached(error)
+      ) {
+        throw error
+      }
       console.warn(
         `  ${label} hit API trouble. Retrying in ${retries.delayMs / 1000}s (${attempt}/${retries.agentAttempts}).`
       )
