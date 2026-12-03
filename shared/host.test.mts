@@ -1,10 +1,16 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, realpathSync, rmSync } from "node:fs"
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, beforeEach, describe, it } from "node:test"
-import { HostError, push, remoteHead } from "./host.mts"
+import {
+  HostError,
+  commitWorkInProgress,
+  discardWorktree,
+  push,
+  remoteHead,
+} from "./host.mts"
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim()
@@ -102,5 +108,79 @@ describe("pushing a factory branch", () => {
     commit(host, "mine")
     assert.throws(() => push(branch, ""), HostError)
     assert.equal(onGitHub(host, branch), theirs)
+  })
+})
+
+describe("keeping the work of a ticket that stopped", () => {
+  let worktree: string
+  const branch = "factory/issue-7"
+
+  beforeEach(() => {
+    const { host } = setUp()
+    process.chdir(host)
+    writeFileSync(join(host, ".gitignore"), "*.log\n")
+    git(host, "add", ".gitignore")
+    git(host, "commit", "--quiet", "-m", "ignore logs")
+    worktree = join(host, "..", "worktree")
+    git(host, "worktree", "add", "--quiet", "-b", branch, worktree)
+  })
+
+  it("commits changed and untracked files as work in progress", () => {
+    writeFileSync(join(worktree, ".gitignore"), "*.log\n*.tmp\n")
+    writeFileSync(join(worktree, "new.ts"), "export {}\n")
+    assert.equal(commitWorkInProgress(worktree, 7), true)
+    assert.equal(
+      git(worktree, "log", "-1", "--format=%s"),
+      "wip(factory): work in progress on #7"
+    )
+    assert.equal(
+      git(worktree, "show", "--name-only", "--format=", "HEAD"),
+      ".gitignore\nnew.ts"
+    )
+    assert.equal(git(worktree, "status", "--porcelain"), "")
+  })
+
+  it("leaves ignored files out of the commit", () => {
+    writeFileSync(join(worktree, "new.ts"), "export {}\n")
+    writeFileSync(join(worktree, "run.log"), "noise\n")
+    commitWorkInProgress(worktree, 7)
+    assert.equal(
+      git(worktree, "show", "--name-only", "--format=", "HEAD"),
+      "new.ts"
+    )
+  })
+
+  it("makes no commit for a clean worktree", () => {
+    const before = git(worktree, "rev-parse", "HEAD")
+    assert.equal(commitWorkInProgress(worktree, 7), false)
+    assert.equal(git(worktree, "rev-parse", "HEAD"), before)
+  })
+
+  it("commits a stale worktree's work to the branch before removing it", () => {
+    writeFileSync(join(worktree, "new.ts"), "export {}\n")
+    discardWorktree(branch, 7)
+    assert.equal(
+      git(process.cwd(), "log", "-1", "--format=%s", branch),
+      "wip(factory): work in progress on #7"
+    )
+    assert.doesNotMatch(git(process.cwd(), "worktree", "list"), /issue-7/)
+  })
+
+  it("keeps a stale worktree whose work it couldn't commit, and says what to do", () => {
+    writeFileSync(join(worktree, "new.ts"), "export {}\n")
+    // A session killed in the middle of a git command leaves its lock.
+    writeFileSync(
+      join(git(worktree, "rev-parse", "--git-dir"), "index.lock"),
+      ""
+    )
+    assert.throws(
+      () => discardWorktree(branch, 7),
+      (error) =>
+        error instanceof HostError &&
+        /Commit or discard the work in .*worktree, then run again\./.test(
+          error.message
+        )
+    )
+    assert.match(git(process.cwd(), "worktree", "list"), /issue-7/)
   })
 })
