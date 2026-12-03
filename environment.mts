@@ -16,12 +16,14 @@
 
 import { execFileSync } from "node:child_process"
 import { release } from "node:os"
+import * as sandcastle from "@ai-hero/sandcastle"
 import type { Sandbox, SandboxProvider } from "@ai-hero/sandcastle"
 import { type BwrapOptions, bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap"
 import {
   type SeatbeltOptions,
   seatbelt,
 } from "@ai-hero/sandcastle/sandboxes/seatbelt"
+import { deferClose } from "./shared/deferred-close.mts"
 import type { ResolvedFactory } from "./shared/factory.mts"
 import {
   type NativeSandbox,
@@ -85,6 +87,29 @@ export const sandbox = (factory: ResolvedFactory, slot = 0) => {
   }
   return PROVIDERS[hostSandbox()](options)
 }
+
+// One set for the whole run: tickets, pull request updates and review replies
+// share the slot pool, so their sandboxes overlap.
+const openTogether = deferClose()
+
+/**
+ * A sandbox in `slot` on `branch`, branched from the base if it's new. Its
+ * worktree outlives `await using`: it goes once no sandbox of the run is
+ * open, because the sandboxes open beside it mount its git admin folder
+ * (shared/deferred-close.mts).
+ */
+export const openSandbox = (
+  factory: ResolvedFactory,
+  branch: string,
+  slot: number
+) =>
+  openTogether(() =>
+    sandcastle.createSandbox({
+      branch,
+      baseBranch: factory.names.baseRef,
+      sandbox: sandbox(factory, slot),
+    })
+  )
 
 /** Make a fresh sandbox fit for an agent: the toolchains' installs, the
  *  skill links and the project's setup steps (see shared/setup.mts). */

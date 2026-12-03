@@ -159,7 +159,9 @@ export const runFactory = async (
 
   // At most `size` tasks run at once, and each holds a numbered slot, 1 to
   // `size`, while it runs. The project's `env(slot)` keeps parallel sandboxes
-  // apart, such as one Redis database each (.factory/factory.config.mts).
+  // apart, such as one Redis database each (.factory/factory.config.mts). A
+  // task's slot frees as it ends, but its worktree stays until no sandbox is
+  // open (openSandbox in environment.mts).
   const createSlotPool = (size: number) => {
     const free = Array.from({ length: size }, (_, i) => i + 1)
     const waiting: ((slot: number) => void)[] = []
