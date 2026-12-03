@@ -69,6 +69,7 @@ export type Limits = {
     implementIterations: number;
     ciFixIterations: number;
     maxCiFixes: number;
+    maxCheckFixes: number;
     addressIterations: number;
 };
 

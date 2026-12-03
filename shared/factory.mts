@@ -64,10 +64,15 @@ export type Limits = {
   /** Each implementer iteration is a fresh session that picks up from the
    *  branch's commits. Ten is plenty for a ticket sized for one agent. */
   implementIterations: number
-  /** Iterations the implementer gets for each CI fix. */
+  /** Iterations the implementer gets for each fix of a failed check, CI's
+   *  or the host's. */
   ciFixIterations: number
   /** CI fixes a ticket gets before it goes to a person. */
   maxCiFixes: number
+  /** Fixes a ticket gets when the checks the host runs in its sandbox fail,
+   *  after the implementer and again after the reviewer, before it goes to
+   *  a person. */
+  maxCheckFixes: number
   /** Iterations the review addresser gets. */
   addressIterations: number
 }
@@ -439,6 +444,7 @@ const DEFAULT_LIMITS: Limits = {
   implementIterations: 10,
   ciFixIterations: 5,
   maxCiFixes: 2,
+  maxCheckFixes: 2,
   addressIterations: 5,
 }
 
