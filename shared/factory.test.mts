@@ -95,6 +95,27 @@ describe("resolveFactory", () => {
     }
   })
 
+  it("stops starting work at the limit usage the config sets", () => {
+    for (const usage of [0, 0.9, 1]) {
+      assert.equal(
+        resolveFactory({ limits: { stopAtLimitUsage: usage } }, host).limits
+          .stopAtLimitUsage,
+        usage
+      )
+    }
+  })
+
+  it("refuses a limit usage outside 0 to 1, naming the setting", () => {
+    for (const usage of [-0.1, 1.5, 90, Number.NaN]) {
+      assert.throws(
+        () => resolveFactory({ limits: { stopAtLimitUsage: usage } }, host),
+        {
+          message: `limits.stopAtLimitUsage is a fraction of the subscription's limit, from 0 to 1, such as 0.9, got ${usage}.`,
+        }
+      )
+    }
+  })
+
   it("refuses a cap for a role the factory doesn't have", () => {
     assert.throws(
       () =>

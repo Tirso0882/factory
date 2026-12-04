@@ -30,6 +30,9 @@
 //              the implementer gets the failing log, up to `limits.maxCiFixes`
 //              times.
 //
+// Past `limits.stopAtLimitUsage` of the subscription's limit, no ticket or
+// pull request starts, and those in flight finish.
+//
 // A ticket or pull request carries `factory:in-progress` while a run works on
 // it, and loses it on every outcome.
 //
@@ -70,6 +73,7 @@ import {
 } from "./shared/github.mts"
 import { deleteBranch, git } from "./shared/host.mts"
 import type { FactoryPullRequest } from "./shared/pull-requests.mts"
+import { limitStop } from "./shared/limit-stop.mts"
 import { runUsage } from "./shared/usage.mts"
 import { type Outcome, runTicket } from "./ticket.mts"
 import {
@@ -198,6 +202,9 @@ export const runFactory = async (
   // -------------------------------------------------------------------------
 
   const withSlot = createSlotPool(parallel)
+  // Past `limits.stopAtLimitUsage`, nothing more starts: what's in flight
+  // finishes on what's left of the subscription's limit.
+  const limitGate = limitStop(limits.stopAtLimitUsage, runUsage.lastRateLimit)
   const done = new Set<number>()
   const outcomes = new Map<number, Outcome>()
   const updates = new Map<number, UpdateOutcome>()
@@ -207,6 +214,8 @@ export const runFactory = async (
     Promise.all(
       pullRequests.map((pr) =>
         withSlot(async (slot) => {
+          if (!stop.signal.aborted && !limitGate.mayStart(`PR #${pr.number}`))
+            return
           console.log(
             `  PR #${pr.number}: merging ${baseRef} into ${pr.headRefName}`
           )
@@ -224,6 +233,8 @@ export const runFactory = async (
     Promise.all(
       pullRequests.map((pr) =>
         withSlot(async (slot) => {
+          if (!stop.signal.aborted && !limitGate.mayStart(`PR #${pr.number}`))
+            return
           console.log(`  PR #${pr.number}: addressing your review`)
           reviewOutcomes.set(
             pr.number,
@@ -313,6 +324,16 @@ export const runFactory = async (
           console.log("No open, unblocked tickets. Exiting.")
           break
         }
+        // Each ticket is left untouched, and the planner doesn't run.
+        const held = candidates.filter(
+          (ticket) => !limitGate.mayStart(`#${ticket.number}`)
+        )
+        if (held.length > 0) {
+          console.log(
+            "Usage is past limits.stopAtLimitUsage: no more tickets start."
+          )
+          break
+        }
 
         // A check that fails on the base fails on every ticket's branch: the
         // run stops before any agent pays to find that out.
@@ -339,6 +360,11 @@ export const runFactory = async (
         await Promise.all(
           tickets.map((ticket) =>
             withSlot(async (slot) => {
+              if (
+                !stop.signal.aborted &&
+                !limitGate.mayStart(`#${ticket.number}`)
+              )
+                return
               done.add(ticket.number)
               outcomes.set(
                 ticket.number,
@@ -381,6 +407,7 @@ export const runFactory = async (
       const why: unknown = stop.signal.reason
       console.log(`  ■ ${why instanceof Error ? why.message : String(why)}`)
     }
+    for (const line of limitGate.summary()) console.log(line)
     for (const [number, update] of updates) {
       switch (update.status) {
         case "updated":
@@ -444,7 +471,12 @@ export const runFactory = async (
         )
       }
     }
-    if (outcomes.size === 0 && updates.size === 0 && reviewOutcomes.size === 0)
+    if (
+      outcomes.size === 0 &&
+      updates.size === 0 &&
+      reviewOutcomes.size === 0 &&
+      !limitGate.stopped()
+    )
       console.log("  Nothing ran.")
   } finally {
     for (const line of runUsage.summary()) console.log(line)

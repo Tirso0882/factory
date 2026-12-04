@@ -118,6 +118,8 @@ Agents run on Opus 5.5, with Sonnet 5.5 planning and running every agent's subag
 
 A session has no cap on its turns or spend unless `limits` sets one per role, such as `limits: { maxTurns: { implementer: 200 }, maxBudgetUsd: { implementer: 10 } }`. Each cap is per session, not per ticket: a ticket runs many sessions, each with the whole cap. Spend is Claude Code's estimate, and can pass `maxBudgetUsd` by one response. A session that stops at a cap hands its ticket or pull request to a person, saying which cap and its value.
 
+A run starts tickets until the subscription's limit stops it, unless `limits.stopAtLimitUsage` sets a fraction of the limit, from 0 to 1, such as `0.9`. Once the usage Claude Code last reported passes it, for whichever window (five hours or seven days) is nearest its limit, no ticket or pull request starts, and those in flight finish. The summary lists what was left untouched, still labelled for a later run, and when the limit resets.
+
 An agent keeps 12,000 characters of a command's output, not Claude Code's 30,000, since every later turn carries them. Setting `BASH_MAX_OUTPUT_LENGTH` in either `.env` file, or in `env` for every slot, changes it.
 
 A project's `.factory/.env` overrides `~/.config/factory/.env`.
