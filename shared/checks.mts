@@ -50,13 +50,20 @@ const failureLog = (failed: readonly CheckResult[]) =>
     .join("\n\n")
     .slice(-MAX_LOG_CHARS)
 
-/** "The a check still fails", "The a and b checks still fail". */
-const stillFails = (failed: readonly CheckResult[]) => {
+/** Lines of a failed check's output a person sees, newest last. */
+export const MAX_CHECK_OUTPUT_LINES = 40
+
+/** "The a check fails", or with `still` "The a and b checks still fail". */
+export const failedChecksSentence = (
+  failed: readonly CheckResult[],
+  { still = false } = {}
+) => {
   const names = failed.map(({ name }) => name)
   const last = names.pop()!
+  const verb = `${still ? "still " : ""}${names.length === 0 ? "fails" : "fail"}`
   return names.length === 0
-    ? `The ${last} check still fails`
-    : `The ${names.join(", ")} and ${last} checks still fail`
+    ? `The ${last} check ${verb}`
+    : `The ${names.join(", ")} and ${last} checks ${verb}`
 }
 
 /**
@@ -77,7 +84,7 @@ export const untilChecksPass = async (
     if (failed.length === 0) return
     if (fixes === maxFixes) {
       throw new TicketFailure(
-        `${stillFails(failed)} after ${maxFixes} fix attempts.`
+        `${failedChecksSentence(failed, { still: true })} after ${maxFixes} fix attempts.`
       )
     }
     await fix(failureLog(failed), fixes + 1)
