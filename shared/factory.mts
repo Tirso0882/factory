@@ -79,7 +79,20 @@ export type Limits = {
   maxCheckFixes: number
   /** Iterations the review addresser gets. */
   addressIterations: number
+  /** Turns one session of a role may take, by role, as Claude Code counts
+   *  them. A session that stops at its cap hands its ticket or pull request
+   *  to a person. Each cap is per session, not per ticket. No cap when
+   *  unset. */
+  maxTurns: Partial<Record<Role, number>>
+  /** What one session of a role may spend, by role, in US dollars as Claude
+   *  Code estimates it. Spend can pass the cap by one response. A session
+   *  that stops at its cap hands its ticket or pull request to a person.
+   *  Each cap is per session, not per ticket. No cap when unset. */
+  maxBudgetUsd: Partial<Record<Role, number>>
 }
+
+/** A per-session cap: a key of `Limits` set by role. */
+export type SessionCap = "maxTurns" | "maxBudgetUsd"
 
 export type Timeouts = {
   /** Wall clock for one ticket, CI waits included. When it runs out, the
@@ -452,6 +465,8 @@ const DEFAULT_LIMITS: Limits = {
   maxCiFixes: 2,
   maxCheckFixes: 2,
   addressIterations: 5,
+  maxTurns: {},
+  maxBudgetUsd: {},
 }
 
 const MINUTE = 60_000
@@ -494,6 +509,35 @@ const checkPositive = (section: string, values: Record<string, number>) => {
       )
     }
   }
+}
+
+const isRole = (name: string): name is Role =>
+  ROLES.some((role) => role === name)
+
+/** A per-role cap's settings, each for a role the factory has. A role left
+ *  out, or set to `undefined`, has no cap. */
+const checkCaps = (
+  cap: SessionCap,
+  caps: unknown,
+  check: (section: string, values: Record<string, number>) => void
+): Partial<Record<Role, number>> => {
+  const setting = `limits.${cap}`
+  if (typeof caps !== "object" || caps === null || Array.isArray(caps)) {
+    throw new Error(
+      `${setting} sets a cap per role, such as { implementer: 100 }, got ${String(caps)}.`
+    )
+  }
+  const set: Partial<Record<Role, number>> = {}
+  for (const [role, value] of Object.entries(caps)) {
+    if (!isRole(role)) {
+      throw new Error(
+        `${setting}: the factory has no "${role}" role. Its roles: ${ROLES.join(", ")}.`
+      )
+    }
+    if (value !== undefined) set[role] = value as number
+  }
+  check(setting, set)
+  return set
 }
 
 /** Whether `path` is `inner` or a directory above it. */
@@ -789,11 +833,20 @@ export const resolveFactory = (
   for (const role of ROLES) {
     models[role] = { ...DEFAULT_MODELS[role], ...config.models?.[role] }
   }
-  const limits = { ...DEFAULT_LIMITS, ...config.limits }
+  const { maxTurns, maxBudgetUsd, ...counts } = {
+    ...DEFAULT_LIMITS,
+    ...config.limits,
+  }
   const { maxSlots } = config
   const timeouts = { ...DEFAULT_TIMEOUTS, ...config.timeouts }
   const retries = { ...DEFAULT_RETRIES, ...config.retries }
-  checkWhole("limits", limits)
+  checkWhole("limits", counts)
+  const limits: Limits = {
+    ...counts,
+    // Claude Code takes whole turns, and any positive spend.
+    maxTurns: checkCaps("maxTurns", maxTurns, checkWhole),
+    maxBudgetUsd: checkCaps("maxBudgetUsd", maxBudgetUsd, checkPositive),
+  }
   checkPositive("timeouts", timeouts)
   checkWhole("retries", { agentAttempts: retries.agentAttempts })
   checkPositive("retries", { delayMs: retries.delayMs })

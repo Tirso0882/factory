@@ -132,7 +132,7 @@ ${checkLines(on)}
 
   // Names, models, limits and timeouts all have defaults.
   // names: { baseBranch: "main" },
-  // limits: { parallel: 2 },
+  // limits: { parallel: 2, maxTurns: { implementer: 200 } },
 })
 `
 }
