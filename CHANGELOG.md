@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.9](https://github.com/Tirso0882/factory/compare/v0.1.8...v0.1.9) (2026-12-04)
+
+
+### Features
+
+* resume the session after API trouble ([#66](https://github.com/Tirso0882/factory/issues/66)) ([#91](https://github.com/Tirso0882/factory/issues/91)) ([b1eea2c](https://github.com/Tirso0882/factory/commit/b1eea2c58c7ec84c918159c4add453a7135e9f2c))
+* run only the reviewer on a branch, to replay past reviews ([#92](https://github.com/Tirso0882/factory/issues/92)) ([#94](https://github.com/Tirso0882/factory/issues/94)) ([323aa8e](https://github.com/Tirso0882/factory/commit/323aa8e2f57f6e33520920a75dc367b6a73e188c))
+
 ## [0.1.8](https://github.com/Tirso0882/factory/compare/v0.1.7...v0.1.8) (2026-12-04)
 
 
