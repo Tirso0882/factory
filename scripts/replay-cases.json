@@ -1,0 +1,40 @@
+[
+  {
+    "issue": 28,
+    "ref": "6385bbf",
+    "defects": [
+      {
+        "id": "api-report-node-types",
+        "description": "The API report reads the declarations with types: [] and its own compiler options, so a public type naming a Node global such as Buffer crashes API Extractor.",
+        "fixedBy": "b2c09dd"
+      },
+      {
+        "id": "api-report-missing-config-path",
+        "description": "The API report names an api-extractor.json that doesn't exist.",
+        "fixedBy": "609915e"
+      }
+    ]
+  },
+  {
+    "issue": 65,
+    "ref": "5faadd9",
+    "defects": [
+      {
+        "id": "held-ticket-listed-twice",
+        "description": "A ticket held near the subscription's limit comes back in the next wave and is listed again in the summary.",
+        "fixedBy": "d8715bc"
+      }
+    ]
+  },
+  {
+    "issue": 19,
+    "ref": "dcde7df",
+    "defects": [
+      {
+        "id": "starter-test-misses-order",
+        "description": "The no-lockfile starter's test checks each commented line on its own, so a starter that reorders or splits them still passes.",
+        "fixedBy": "4e7adb1"
+      }
+    ]
+  }
+]

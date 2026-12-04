@@ -66,6 +66,8 @@ Set `FACTORY_DEBUG=1` for full stack traces.
 
 `factory --review <ref> --issue <n>` replays a review: it puts a new local branch, `factory/issue-<n>-replay-<k>`, at `ref`, runs only the reviewer on it against issue `<n>`, and prints its report. Nothing is pushed and nothing on GitHub changes, so you can replay the same `ref` with another prompt and compare the branches. For a past pull request, `ref` is the implementer's last commit (`git fetch origin pull/<n>/head` fetches its commits). `--issue` can go when `ref` is a `factory/issue-<n>` branch. The diff the reviewer reads starts where `ref` meets the base branch, so a squash-merged pull request replays with its own diff.
 
+To compare two review prompts, `node scripts/replay-reviews.mts run` replays the past reviews in `scripts/replay-cases.json` with `main`'s prompt and this checkout's, twice each, and writes a `review.md` to read and a `grades.json` to grade under `.factory/logs/`. Mark each known defect caught or missed in `grades.json`, then `node scripts/replay-reviews.mts score <grades.json>` says whether the new prompt catches as many.
+
 ## How a run works
 
 Each wave does four things:
