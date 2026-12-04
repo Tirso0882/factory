@@ -1,7 +1,7 @@
 // Phases 2 to 4 for one ticket: implement, review, publish, CI, with the
-// checks run in the sandbox after the implementer and after the reviewer. It
-// ends with a pull request whose CI passes, or with the ticket handed to a
-// person.
+// checks run, and the branch scanned for a check it weakens, in the sandbox
+// after the implementer and after the reviewer. It ends with a pull request
+// whose CI passes, or with the ticket handed to a person.
 
 import { openSandbox, setUpSandbox } from "./environment.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
@@ -79,13 +79,15 @@ const buildTicket = async (
     await untilSandboxChecksPass(factory, box, ticket, signal)
 
     const report = await review(factory, box, ticket, signal)
-    await untilSandboxChecksPass(factory, box, ticket, signal)
+    // The branch as it ships: what this scan leaves, the pull request lists.
+    const findings = await untilSandboxChecksPass(factory, box, ticket, signal)
     const pullRequest = await publish(
       factory,
       box,
       ticket,
       report,
       onGitHub,
+      findings,
       signal
     )
     progress.pullRequest = pullRequest

@@ -163,6 +163,34 @@ describe("the PR writer's draft", () => {
     assert.equal(pr.body, `Closes #421\n\nCloses #42\n\n${FOOTER}`)
   })
 
+  it("lists the weakened checks that survived for a person to look at", () => {
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [
+        {
+          file: "src/a.ts",
+          line: 3,
+          text: "// @ts-ignore",
+          problem: "a @ts-ignore with no comment saying why",
+        },
+        { file: "src/cart.test.ts", problem: "a deleted test file" },
+      ]
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The branch weakens these checks, and the fix attempts left them:",
+        "- src/a.ts:3: a @ts-ignore with no comment saying why: `// @ts-ignore`\n- src/cart.test.ts: a deleted test file",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
   it("takes the title's first line", () => {
     const pr = finishPullRequest(42, {
       title: "  feat(agent): x\nmore",

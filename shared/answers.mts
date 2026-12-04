@@ -3,6 +3,7 @@
 
 import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
+import { type Finding, findingList } from "./weakened-checks.mts"
 
 const MAX_REASON_CHARS = 1500
 
@@ -118,15 +119,29 @@ const CONVENTIONAL_TITLE =
 const FOOTER =
   "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
 
+/** The weakened checks the fix attempts left, for a person to look at. */
+const findingsSection = (findings: readonly Finding[]) =>
+  [
+    "## For a person to look at",
+    "The branch weakens these checks, and the fix attempts left them:",
+    findingList(findings),
+  ].join("\n\n")
+
 /**
  * The pull request the host opens for issue `issue`: the writer's title on one
- * line, and its body with a closing line for the issue and the factory's
- * footer. A title that isn't a conventional commit is the host's to warn of:
- * release tooling may read it.
+ * line, and its body with the weakened checks that survived, a closing line
+ * for the issue and the factory's footer. The host lists the findings itself,
+ * so no writer can leave them out. A title that isn't a conventional commit
+ * is the host's to warn of: release tooling may read it.
  */
-export const finishPullRequest = (issue: number, draft: PullRequestDraft) => {
+export const finishPullRequest = (
+  issue: number,
+  draft: PullRequestDraft,
+  findings: readonly Finding[] = []
+) => {
   const title = draft.title.trim().split("\n")[0] ?? ""
   let body = draft.body.trim()
+  if (findings.length > 0) body += `\n\n${findingsSection(findings)}`
   if (!new RegExp(`\\b(Closes|Fixes|Resolves) #${issue}\\b`, "i").test(body)) {
     body += `\n\nCloses #${issue}`
   }

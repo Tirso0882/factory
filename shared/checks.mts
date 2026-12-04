@@ -1,12 +1,17 @@
 // The host runs the project's checks in a ticket's sandbox, rather than
-// taking the agent's word that they pass, and hands a failure back to be
-// fixed the way it hands back CI's.
+// taking the agent's word that they pass, and scans the branch for a check
+// it weakens. It hands a failure back to be fixed the way it hands back CI's.
 
 import type { Sandbox } from "@ai-hero/sandcastle"
 import { MAX_LOG_CHARS, MAX_LOG_CHARS_PER_CHECK } from "./ci.mts"
 import type { Check } from "./factory.mts"
 import { TicketFailure } from "./failures.mts"
 import { until } from "./until.mts"
+import {
+  type Finding,
+  findingList,
+  weakenedChecks,
+} from "./weakened-checks.mts"
 
 /** One check's run: how it exited and what it printed. */
 export type CheckResult = { name: string; exitCode: number; output: string }
@@ -55,27 +60,51 @@ export const failedChecksSentence = (
     : `The ${names.join(", ")} and ${last} checks ${verb}`
 }
 
+/** The weakened checks for the implementer, by file and line. */
+const findingsLog = (findings: readonly Finding[]) =>
+  [
+    "## Weakened checks",
+    "",
+    "The branch adds these. Take each out, or have a suppression say why it's right in a comment on its line or the line above. No reason excuses a skipped or focused test, or a deleted test file.",
+    "",
+    findingList(findings),
+  ].join("\n")
+
 /**
- * Run the checks until they all pass. On a failure `fix` gets the failed
- * checks' output, up to `maxFixes` times; a check that still fails after
- * that hands the ticket to a person.
+ * Run the checks, and scan `diff()`, the branch's diff, for a check it
+ * weakens, until both are clean. On a failure or a finding `fix` gets them,
+ * up to `maxFixes` times, and says whether it committed a fix. A check that
+ * still fails hands the ticket to a person; a finding that survives is
+ * returned, for the pull request to list.
  */
 export const untilChecksPass = async (
   box: Pick<Sandbox, "exec">,
   checks: readonly Check[],
   maxFixes: number,
   signal: AbortSignal,
-  fix: (failure: string, attempt: number) => Promise<void>
-) => {
+  diff: () => string,
+  fix: (failure: string, attempt: number) => Promise<boolean>
+): Promise<Finding[]> => {
   for (let fixes = 0; ; fixes++) {
     const results = await runChecks(box, checks, signal)
     const failed = results.filter(({ exitCode }) => exitCode !== 0)
-    if (failed.length === 0) return
+    const findings = weakenedChecks(diff())
+    if (failed.length === 0 && findings.length === 0) return []
     if (fixes === maxFixes) {
+      if (failed.length === 0) return findings
       throw new TicketFailure(
         `${failedChecksSentence(failed, { still: true })} after ${maxFixes} fix attempts.`
       )
     }
-    await fix(failureLog(failed), fixes + 1)
+    const failure = [
+      ...(failed.length === 0 ? [] : [failureLog(failed)]),
+      ...(findings.length === 0 ? [] : [findingsLog(findings)]),
+    ].join("\n\n")
+    if (!(await fix(failure, fixes + 1))) {
+      if (failed.length === 0) return findings
+      throw new TicketFailure(
+        "The checks failed, and the implementer committed no fix."
+      )
+    }
   }
 }
