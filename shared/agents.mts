@@ -44,7 +44,7 @@ const capIn = (line: string): SessionCap | undefined => {
 const DENIED_TO_EVERY_ROLE = ["WebFetch", "WebSearch", "NotebookEdit"]
 
 // The planner only reads: it picks tickets and edits no file.
-const DENIED_TO: Readonly<Partial<Record<Role, readonly string[]>>> = {
+const ALSO_DENIED_TO: Readonly<Partial<Record<Role, readonly string[]>>> = {
   planner: ["Edit", "Write"],
 }
 
@@ -67,7 +67,7 @@ export const agentFor = (factory: ResolvedFactory, role: Role) => {
       : { maxBudgetUsd: caps.maxBudgetUsd }),
     config: {
       permissions: {
-        deny: [...DENIED_TO_EVERY_ROLE, ...(DENIED_TO[role] ?? [])],
+        deny: [...DENIED_TO_EVERY_ROLE, ...(ALSO_DENIED_TO[role] ?? [])],
       },
     },
   })
