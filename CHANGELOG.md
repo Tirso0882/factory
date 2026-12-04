@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.10](https://github.com/Tirso0882/factory/compare/v0.1.9...v0.1.10) (2026-12-04)
+
+
+### Features
+
+* scan the CI and review fix loops for weakened checks ([#95](https://github.com/Tirso0882/factory/issues/95)) ([4e59d08](https://github.com/Tirso0882/factory/commit/4e59d0867e87541cd0accf27fbbe0f626cc8c511))
+
 ## [0.1.9](https://github.com/Tirso0882/factory/compare/v0.1.8...v0.1.9) (2026-12-04)
 
 
