@@ -29,6 +29,7 @@ import {
   secretsIn,
 } from "./shared/env-leaks.mts"
 import { type ResolvedFactory, checkPlan } from "./shared/factory.mts"
+import { MAX_CHECK_OUTPUT_LINES } from "./shared/checks.mts"
 
 const envFile = (path: string) =>
   existsSync(path) ? parseEnvFile(readFileSync(path, "utf8")) : []
@@ -122,7 +123,9 @@ export const checkEnvironment = async (
             `FAIL  ${check.name} (${seconds}s, exit ${result.exitCode})`
           )
           const output = `${result.stdout}\n${result.stderr}`.trim()
-          console.log(output.split("\n").slice(-40).join("\n"))
+          console.log(
+            output.split("\n").slice(-MAX_CHECK_OUTPUT_LINES).join("\n")
+          )
         }
       }
     }
