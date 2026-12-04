@@ -1,5 +1,5 @@
-// The PR writer drafts the pull request. The host pushes the branch and opens
-// it.
+// The reviewer writes the pull request, in its own session: it already holds
+// the issue, the diff and its report. The host pushes the branch and opens it.
 
 import { join } from "node:path"
 import type { Sandbox } from "@ai-hero/sandcastle"
@@ -9,12 +9,55 @@ import {
   finishPullRequest,
 } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
+import { type CheckResult, checkResultsText } from "../../shared/checks.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
 import { REPO, host, onHost, push } from "../../shared/host.mts"
 import type { Finding } from "../../shared/weakened-checks.mts"
+
+/**
+ * The reviewer's title and body for the pull request: the host resumes
+ * `reviewerSession` and asks for them, with `results`, the checks the host
+ * ran on the branch as it ships, for its evidence.
+ */
+export const writePullRequest = async (
+  factory: ResolvedFactory,
+  box: Pick<Sandbox, "run">,
+  ticket: Ticket,
+  reviewerSession: string,
+  results: readonly CheckResult[],
+  signal: AbortSignal
+) => {
+  const label = `#${ticket.number}`
+  const name = `reviewer ${label} (pull request)`
+  const { output } = await runWithExtraction(box, {
+    role: "the reviewer",
+    name,
+    agent: agentFor(factory, "reviewer"),
+    promptFile: join(import.meta.dirname, "prompt.md"),
+    promptArgs: {
+      ...ticketArgs(factory.names, ticket),
+      ...factory.prompts.publish,
+      CHECK_RESULTS: checkResultsText(results),
+    },
+    resumeSession: reviewerSession,
+    idleTimeoutSeconds: 1800,
+    logging: sessionLogging(
+      factory.logDir,
+      ticket.branch,
+      name,
+      label,
+      "reviewer"
+    ),
+    retries: factory.retries,
+    signal,
+    output: PULL_REQUEST_DRAFT,
+    extractionPrompt: PULL_REQUEST_PROMPT,
+  })
+  return output
+}
 
 /**
  * Write, push and open the pull request; its URL. `onGitHub` is the commit the
@@ -25,37 +68,21 @@ export const publish = async (
   factory: ResolvedFactory,
   box: Pick<Sandbox, "run">,
   ticket: Ticket,
-  review: string,
+  reviewerSession: string,
+  results: readonly CheckResult[],
   onGitHub: string,
   findings: readonly Finding[],
   signal: AbortSignal
 ) => {
   const label = `#${ticket.number}`
-  const name = `PR writer ${label}`
-  const { output: draft } = await runWithExtraction(box, {
-    role: "the PR writer",
-    name,
-    agent: agentFor(factory, "prWriter"),
-    promptFile: join(import.meta.dirname, "prompt.md"),
-    promptArgs: {
-      ...ticketArgs(factory.names, ticket),
-      ...factory.prompts.publish,
-      REVIEW: review,
-    },
-    maxIterations: 1,
-    idleTimeoutSeconds: 1800,
-    logging: sessionLogging(
-      factory.logDir,
-      ticket.branch,
-      name,
-      label,
-      "prWriter"
-    ),
-    retries: factory.retries,
-    signal,
-    output: PULL_REQUEST_DRAFT,
-    extractionPrompt: PULL_REQUEST_PROMPT,
-  })
+  const draft = await writePullRequest(
+    factory,
+    box,
+    ticket,
+    reviewerSession,
+    results,
+    signal
+  )
   const { title, body, titleIsConventional } = finishPullRequest(
     ticket.number,
     draft,

@@ -96,12 +96,14 @@ const MAX_ANSWER_RETRIES = 2
 
 /**
  * Run the agent on `box`, then ask it for its answer in the same session. An
- * answer that never validates is a `TicketFailure`: a person reads why.
+ * answer that never validates is a `TicketFailure`: a person reads why. The
+ * `session` the answer came from holds the whole conversation, for the host
+ * to resume.
  */
 export const runWithExtraction = async <T,>(
   box: Pick<Sandbox, "run">,
   options: RunWithExtractionOptions<T>
-): Promise<SandboxRunResult & { output: T }> => {
+): Promise<SandboxRunResult & { output: T; session: string | undefined }> => {
   const { role, output, extractionPrompt, retries, ...workOptions } = options
   const name = workOptions.name ?? role
   const signal = workOptions.signal ?? new AbortController().signal
@@ -137,12 +139,12 @@ export const runWithExtraction = async <T,>(
         )
     )
     const answer = await readAnswer(extraction.stdout, output)
-    if (answer.ok) return { ...work, output: answer.value }
+    session = extraction.iterations.at(-1)?.sessionId
+    if (answer.ok) return { ...work, output: answer.value, session }
     console.warn(`  ${name}: couldn't read its answer. ${answer.problem}`)
     if (attempt >= MAX_ANSWER_RETRIES) {
       throw new TicketFailure(`The factory couldn't read ${role}'s answer.`)
     }
-    session = extraction.iterations.at(-1)?.sessionId
     prompt = retryPrompt(output.tag, answer.problem, answer.raw)
   }
 }
