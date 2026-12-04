@@ -120,6 +120,17 @@ export const runResuming = (
         if (resumed.completionSignal !== undefined || finished >= iterations) {
           return resumed
         }
+        const rest = await run({
+          ...options,
+          maxIterations: iterations - finished,
+        })
+        // One try, in two runs: the result holds both.
+        return {
+          ...rest,
+          iterations: [...resumed.iterations, ...rest.iterations],
+          stdout: resumed.stdout + rest.stdout,
+          commits: [...resumed.commits, ...rest.commits],
+        }
       }
       return run({ ...options, maxIterations: iterations - finished })
     },

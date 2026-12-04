@@ -348,6 +348,7 @@ describe("runWithExtraction after API trouble", () => {
     assert.equal(runs[2]?.resumeSession, "s1")
     assert.deepEqual(result.output, { status: "done" })
   })
+
   it("runs the iterations left fresh once the resumed one ends without finishing", async () => {
     const { box, runs } = await troubledBox([
       { fails: "api trouble", sessions: ["s1", "s2"], saved: true },
@@ -362,6 +363,23 @@ describe("runWithExtraction after API trouble", () => {
     assert.equal(runs[2]?.prompt, "Build it.")
     assert.equal(runs[2]?.maxIterations, 1)
     assert.equal(runs[3]?.resumeSession, "s3")
+  })
+
+  it("resumes the session again when the resumed run hits API trouble too", async () => {
+    const { box, runs } = await troubledBox([
+      { fails: "api trouble", sessions: ["s1", "s2"], saved: true },
+      { fails: "api trouble", sessions: ["s2"], saved: true },
+      { finishes: "Halfway.", session: "s2", complete: false },
+      { finishes: "Built it.", session: "s3", complete: true },
+    ])
+
+    const { result } = await resumable(box)
+
+    assert.equal(runs[2]?.resumeSession, "s2")
+    assert.equal(runs[2]?.maxIterations, 1)
+    assert.equal(runs[3]?.resumeSession, undefined)
+    assert.equal(runs[3]?.maxIterations, 1)
+    assert.equal(result.stdout, "Halfway.Built it.")
   })
 
   it("starts over, as before, when the agent failed before starting a session", async () => {
