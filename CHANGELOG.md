@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.1.8](https://github.com/Tirso0882/factory/compare/v0.1.7...v0.1.8) (2026-12-04)
+
+
+### Features
+
+* cap each session's turns and spend ([#59](https://github.com/Tirso0882/factory/issues/59)) ([#83](https://github.com/Tirso0882/factory/issues/83)) ([23ffa6f](https://github.com/Tirso0882/factory/commit/23ffa6f352eb7197c6977698d462bf41349cfa28))
+* cap the command output an agent keeps ([#63](https://github.com/Tirso0882/factory/issues/63)) ([#87](https://github.com/Tirso0882/factory/issues/87)) ([a85e9cd](https://github.com/Tirso0882/factory/commit/a85e9cdb7f99dbcc0ef9afb7c7e6af54d3d60f60))
+* check the base branch before the first ticket ([#57](https://github.com/Tirso0882/factory/issues/57)) ([#78](https://github.com/Tirso0882/factory/issues/78)) ([751e3e7](https://github.com/Tirso0882/factory/commit/751e3e7859eee2fe48139657674a2d611441ff19))
+* deny the tools no factory agent uses ([#60](https://github.com/Tirso0882/factory/issues/60)) ([#84](https://github.com/Tirso0882/factory/issues/84)) ([d5d7553](https://github.com/Tirso0882/factory/commit/d5d7553e41d0f87eddc6149cad5afdf002e42f20))
+* flag a large diff ([#64](https://github.com/Tirso0882/factory/issues/64)) ([#88](https://github.com/Tirso0882/factory/issues/88)) ([8b61250](https://github.com/Tirso0882/factory/commit/8b61250ffb120057756b5d762db674b85655dae0))
+* keep a stopped ticket's uncommitted work as a wip commit ([#74](https://github.com/Tirso0882/factory/issues/74)) ([595f088](https://github.com/Tirso0882/factory/commit/595f088582949f1898b3d98089247a202893b333))
+* keep the transcript of a session killed with its ticket's run ([#76](https://github.com/Tirso0882/factory/issues/76)) ([9873186](https://github.com/Tirso0882/factory/commit/9873186d2bc191f4214964984954ea8348b44b12))
+* record each session's cost, turns and rate limit in the summary ([#75](https://github.com/Tirso0882/factory/issues/75)) ([c40f2d4](https://github.com/Tirso0882/factory/commit/c40f2d408b7bb89444e07e37dadf651582ffe5a3))
+* refuse a branch that weakens a check ([#81](https://github.com/Tirso0882/factory/issues/81)) ([c1a0632](https://github.com/Tirso0882/factory/commit/c1a06326218996f2daf0c50bca7ab046bfbb8d28))
+* run subagents and the planner on Sonnet ([#86](https://github.com/Tirso0882/factory/issues/86)) ([fad88e8](https://github.com/Tirso0882/factory/commit/fad88e825085c5ade0721cab6893b6d41354db23))
+* stop starting tickets near the subscription's limit ([#89](https://github.com/Tirso0882/factory/issues/89)) ([c3e5388](https://github.com/Tirso0882/factory/commit/c3e5388c9ab1c6f8d0b4c5fd79636122eb087318))
+* stop the run when the subscription limit is reached ([#72](https://github.com/Tirso0882/factory/issues/72)) ([84952e5](https://github.com/Tirso0882/factory/commit/84952e5dda306c9e15f39ab15bc4ac43187ec4d3))
+* stop the setup steps on Ctrl-C and the ticket's deadline ([#79](https://github.com/Tirso0882/factory/issues/79)) ([#80](https://github.com/Tirso0882/factory/issues/80)) ([294a275](https://github.com/Tirso0882/factory/commit/294a275002001b7e19e475aae79e63a3552951a4))
+* the host runs the checks in the sandbox ([#56](https://github.com/Tirso0882/factory/issues/56)) ([#77](https://github.com/Tirso0882/factory/issues/77)) ([ac4d971](https://github.com/Tirso0882/factory/commit/ac4d971d76f1d2f0910b129cacc51ce10bdb8e87))
+* the reviewer writes the pull request ([#85](https://github.com/Tirso0882/factory/issues/85)) ([c4ae45d](https://github.com/Tirso0882/factory/commit/c4ae45de0700a778a86730a27f386acd995e5dd9))
+
+
+### Bug Fixes
+
+* **deps:** upgrade sandcastle to 0.18.0 ([#68](https://github.com/Tirso0882/factory/issues/68)) ([470f92b](https://github.com/Tirso0882/factory/commit/470f92b4b7327b9f26f61d9c74e723afbde87513))
+* keep each sandbox's worktree until no sandbox is open ([#71](https://github.com/Tirso0882/factory/issues/71)) ([5298a1a](https://github.com/Tirso0882/factory/commit/5298a1a9a297c3d65b1606ab4341d3ee43c475a5))
+
 ## [0.1.7](https://github.com/Tirso0882/factory/compare/v0.1.6...v0.1.7) (2026-11-29)
 
 
