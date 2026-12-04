@@ -63,7 +63,7 @@ const buildTicket = async (
   const onGitHub = remoteHead(ticket.branch)
   await using box = await openSandbox(factory, ticket.branch, slot)
   try {
-    await setUpSandbox(factory, box)
+    await setUpSandbox(factory, box, signal)
 
     await implement(
       factory,

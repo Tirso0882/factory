@@ -2,10 +2,22 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { resolveFactory } from "./shared/factory.mts"
 import { fakeHost } from "./shared/fake-host.mts"
+import { runSetupSteps } from "./shared/setup.mts"
 import { ticketFailed } from "./ticket.mts"
 
 const factory = resolveFactory({}, fakeHost())
 const running = () => new AbortController().signal
+
+/** What a setup step that never returns rejects with once `signal` aborts. */
+const stoppedDuringSetup = (signal: AbortSignal) =>
+  runSetupSteps(
+    { exec: () => new Promise<never>(() => {}) },
+    [{ command: "npm ci" }],
+    signal
+  ).then(
+    () => assert.fail("The setup finished."),
+    (error: unknown) => error
+  )
 
 describe("ticketFailed", () => {
   it("stops the run at the subscription limit and keeps the ticket for the next run", () => {
@@ -39,6 +51,32 @@ describe("ticketFailed", () => {
       status: "handed-off",
       reason:
         "The factory hit an unexpected error. Its log on the factory host has the details.",
+    })
+    assert.equal(stop.signal.aborted, false)
+  })
+
+  it("treats a setup stopped by Ctrl-C as interrupted, which leaves the issue uncommented", async () => {
+    const stop = new AbortController()
+    const deadline = new AbortController().signal
+    const setup = stoppedDuringSetup(AbortSignal.any([stop.signal, deadline]))
+    stop.abort(new Error("Stopped by Ctrl-C."))
+    const outcome = ticketFailed(factory, await setup, stop, deadline)
+    assert.deepEqual(outcome, {
+      status: "interrupted",
+      reason: "Error: Stopped by Ctrl-C.",
+    })
+  })
+
+  it("hands a ticket to a person when its deadline stops its setup", async () => {
+    const stop = new AbortController()
+    const deadline = AbortSignal.timeout(1)
+    const error = await stoppedDuringSetup(
+      AbortSignal.any([stop.signal, deadline])
+    )
+    const outcome = ticketFailed(factory, error, stop, deadline)
+    assert.deepEqual(outcome, {
+      status: "handed-off",
+      reason: "It ran past its 3-hour limit.",
     })
     assert.equal(stop.signal.aborted, false)
   })

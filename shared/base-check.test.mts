@@ -84,4 +84,31 @@ describe("baseCheck", () => {
     await check("fed4321cba", never)
     assert.equal(log.filter((entry) => entry === "open").length, 2)
   })
+  it("stops at once when the run stops during the setup, and closes its sandbox", async () => {
+    const log: string[] = []
+    const open = async () => ({
+      exec: (command: string) => {
+        log.push(command)
+        return new Promise<never>(() => {})
+      },
+      [Symbol.asyncDispose]: async () => {
+        log.push("close")
+      },
+    })
+    const stop = new AbortController()
+    const check = baseCheck({ open, setup: SETUP, checks: CHECKS })(
+      "abc1234def",
+      stop.signal
+    )
+    await new Promise((resolve) => setImmediate(resolve))
+    const reason = new Error("Stopped by Ctrl-C.")
+    stop.abort(reason)
+    await assert.rejects(check, (error: unknown) => {
+      assert.equal(error, reason)
+      return true
+    })
+    assert.equal(log.length, 2)
+    assert.match(log[0]!, /npm ci/u)
+    assert.equal(log[1], "close")
+  })
 })
