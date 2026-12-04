@@ -22,6 +22,8 @@ const fakeBox = (answers: Record<string, Exec> = {}) => {
   }
 }
 
+const never = new AbortController().signal
+
 const scratch = mkdtempSync(join(tmpdir(), "setup-test-"))
 after(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -74,9 +76,11 @@ describe("runSetupSteps", () => {
     await Promise.all(
       realBoxes().map(({ host, box }) =>
         assert.rejects(
-          runSetupSteps(box, [
-            { command: `printf '%s|' 'a b' "$STEP_VALUE"; exit 3` },
-          ]),
+          runSetupSteps(
+            box,
+            [{ command: `printf '%s|' 'a b' "$STEP_VALUE"; exit 3` }],
+            never
+          ),
           (error: Error) => {
             assert.equal(
               error.message,
@@ -97,7 +101,11 @@ describe("runSetupSteps", () => {
   it("passes a step that succeeds, on every host", async () => {
     await Promise.all(
       realBoxes().map(({ box }) =>
-        runSetupSteps(box, [{ command: "test 1 = 1", timeoutSeconds: 5 }])
+        runSetupSteps(
+          box,
+          [{ command: "test 1 = 1", timeoutSeconds: 5 }],
+          never
+        )
       )
     )
   })
@@ -106,7 +114,11 @@ describe("runSetupSteps", () => {
     await Promise.all(
       deadlineBoxes().map(({ host, box }) =>
         assert.rejects(
-          runSetupSteps(box, [{ command: "sleep 9", timeoutSeconds: 1 }]),
+          runSetupSteps(
+            box,
+            [{ command: "sleep 9", timeoutSeconds: 1 }],
+            never
+          ),
           (error: Error) => {
             assert.equal(
               error.message.split("\n")[0],
@@ -125,12 +137,16 @@ describe("runSetupSteps", () => {
       deadlineBoxes().map(async ({ host, box }, i) => {
         const marker = join(scratch, `child-${i}`)
         await assert.rejects(
-          runSetupSteps(box, [
-            {
-              command: `(sleep 2; touch '${marker}') & wait`,
-              timeoutSeconds: 1,
-            },
-          ]),
+          runSetupSteps(
+            box,
+            [
+              {
+                command: `(sleep 2; touch '${marker}') & wait`,
+                timeoutSeconds: 1,
+              },
+            ],
+            never
+          ),
           /timed out after 1s/
         )
         await new Promise((resolve) => setTimeout(resolve, 2500))
@@ -145,11 +161,15 @@ describe("runSetupSteps", () => {
       "pnpm install": { exitCode: 1, stdout: "ERR_PNPM_OUTDATED_LOCKFILE" },
     })
     await assert.rejects(
-      runSetupSteps(box, [
-        { command: "pnpm install" },
-        { command: "uv sync" },
-        { command: "chmod 700 $HOME" },
-      ]),
+      runSetupSteps(
+        box,
+        [
+          { command: "pnpm install" },
+          { command: "uv sync" },
+          { command: "chmod 700 $HOME" },
+        ],
+        never
+      ),
       (error: unknown) => {
         assert.ok(error instanceof SandboxSetupError)
         const [first, ...rest] = error.message.split("\n")
@@ -172,9 +192,11 @@ describe("runSetupSteps", () => {
   it("says a step timed out when timeout ended it", async () => {
     for (const exitCode of [124, 137]) {
       await assert.rejects(
-        runSetupSteps(fakeBox({ sleep: { exitCode } }), [
-          { command: "sleep 9", timeoutSeconds: 5 },
-        ]),
+        runSetupSteps(
+          fakeBox({ sleep: { exitCode } }),
+          [{ command: "sleep 9", timeoutSeconds: 5 }],
+          never
+        ),
         /Sandbox setup failed: `sleep 9` timed out after 5s\./
       )
     }
@@ -183,9 +205,11 @@ describe("runSetupSteps", () => {
   it("keeps only the last lines of a long output", async () => {
     const stdout = Array.from({ length: 100 }, (_, i) => `line ${i}`).join("\n")
     await assert.rejects(
-      runSetupSteps(fakeBox({ big: { exitCode: 1, stdout } }), [
-        { command: "big" },
-      ]),
+      runSetupSteps(
+        fakeBox({ big: { exitCode: 1, stdout } }),
+        [{ command: "big" }],
+        never
+      ),
       (error: Error) => {
         const lines = error.message.split("\n").slice(2)
         assert.equal(lines.length, 30)
@@ -193,5 +217,40 @@ describe("runSetupSteps", () => {
         return true
       }
     )
+  })
+  it("stops waiting for a step that never returns once the run stops", async () => {
+    const commands: string[] = []
+    const box = {
+      exec: (command: string) => {
+        commands.push(command)
+        return new Promise<never>(() => {})
+      },
+    }
+    const stop = new AbortController()
+    const setup = runSetupSteps(
+      box,
+      [{ command: "npm ci" }, { command: "uv sync" }],
+      stop.signal
+    )
+    assert.equal(commands.length, 2)
+    const reason = new Error("Stopped by Ctrl-C.")
+    stop.abort(reason)
+    await assert.rejects(setup, (error: unknown) => {
+      assert.equal(error, reason)
+      return true
+    })
+  })
+
+  it("starts no step once the run has stopped", async () => {
+    const box = fakeBox()
+    const reason = new Error("Stopped by Ctrl-C.")
+    await assert.rejects(
+      runSetupSteps(box, [{ command: "npm ci" }], AbortSignal.abort(reason)),
+      (error: unknown) => {
+        assert.equal(error, reason)
+        return true
+      }
+    )
+    assert.deepEqual(box.calls, [])
   })
 })

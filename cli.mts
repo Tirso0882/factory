@@ -82,9 +82,12 @@ const main = async (argv: readonly string[]) => {
         )
       }
       const { checkEnvironment } = await import("./check-environment.mts")
-      const failed = await checkEnvironment(factory, root, {
-        quick: rest.includes("--quick"),
-      })
+      const failed = await checkEnvironment(
+        factory,
+        root,
+        { quick: rest.includes("--quick") },
+        ctrlC()
+      )
       process.exitCode = failed === 0 ? 0 : 1
       return
     }

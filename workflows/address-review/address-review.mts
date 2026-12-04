@@ -126,7 +126,7 @@ const addressReview = async (
   if (todo === "nothing actionable") return "nothing to do"
 
   await using box = await openSandbox(factory, branch, slot)
-  await setUpSandbox(factory, box)
+  await setUpSandbox(factory, box, signal)
   const worktree = box.worktreePath
   const before = git("-C", worktree, "rev-parse", "HEAD")
 

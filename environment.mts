@@ -120,8 +120,10 @@ export const openSandbox = (
   )
 
 /** Make a fresh sandbox fit for an agent: the toolchains' installs, the
- *  skill links and the project's setup steps (see shared/setup.mts). */
+ *  skill links and the project's setup steps (see shared/setup.mts). It
+ *  stops waiting on them once `signal` aborts. */
 export const setUpSandbox = (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "exec">
-) => runSetupSteps(box, factory.sandbox.setup)
+  box: Pick<Sandbox, "exec">,
+  signal: AbortSignal
+) => runSetupSteps(box, factory.sandbox.setup, signal)

@@ -2,6 +2,7 @@
 // given, so the tests can hand it a fake one (setup.test.mts).
 
 import type { Sandbox } from "@ai-hero/sandcastle"
+import { until } from "./until.mts"
 
 export type SetupStep = { command: string; timeoutSeconds?: number }
 
@@ -61,6 +62,8 @@ const withDeadline = (command: string, seconds: number) => {
 
 /**
  * Run the setup steps in the sandbox, side by side, and throw if any fails.
+ * Once `signal` aborts it rejects at once with the signal's reason, leaving
+ * the steps to end when the sandbox closes.
  *
  * Not `onSandboxReady` hooks: Sandcastle 0.18.0's `createSandbox()` rejects
  * when a hook fails, but it still ignores the hook's `timeoutMs`
@@ -71,15 +74,19 @@ const withDeadline = (command: string, seconds: number) => {
  */
 export const runSetupSteps = async (
   box: Pick<Sandbox, "exec">,
-  steps: readonly SetupStep[]
+  steps: readonly SetupStep[],
+  signal: AbortSignal
 ) => {
-  const results = await Promise.all(
+  // `until` would reject too, but only after the steps had started.
+  signal.throwIfAborted()
+  const running = Promise.all(
     steps.map(async (step) => {
       const seconds = step.timeoutSeconds ?? DEFAULT_SETUP_TIMEOUT_SECONDS
       const result = await box.exec(withDeadline(step.command, seconds))
       return { step, seconds, result }
     })
   )
+  const results = await until(running, signal)
   const failed = results.filter((r) => r.result.exitCode !== 0)
   if (failed.length === 0) return
   const summary = failed

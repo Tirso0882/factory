@@ -203,7 +203,7 @@ const updateBranch = async (
     // The installs can't read a lockfile with conflict markers in it, so the
     // sandbox is set up on the branch as it was, then the merge runs again.
     git("-C", worktree, "merge", "--abort")
-    await setUpSandbox(factory, box)
+    await setUpSandbox(factory, box, signal)
     const again = mergeBaseRef(baseRef, worktree)
     if (again.length === 0) {
       throw new HostError("The merge conflicted, then didn't after the setup.")

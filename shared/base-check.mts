@@ -29,7 +29,7 @@ export const baseCheck = ({ open, setup, checks }: BaseCheckRun) => {
   return async (sha: string, signal: AbortSignal) => {
     if (sha === passed || checks.length === 0) return
     await using box = await open()
-    await runSetupSteps(box, setup)
+    await runSetupSteps(box, setup, signal)
     const failed = (await runChecks(box, checks, signal)).filter(
       ({ exitCode }) => exitCode !== 0
     )

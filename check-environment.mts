@@ -30,6 +30,7 @@ import {
 } from "./shared/env-leaks.mts"
 import { type ResolvedFactory, checkPlan } from "./shared/factory.mts"
 import { MAX_CHECK_OUTPUT_LINES } from "./shared/checks.mts"
+import { until } from "./shared/until.mts"
 
 const envFile = (path: string) =>
   existsSync(path) ? parseEnvFile(readFileSync(path, "utf8")) : []
@@ -43,9 +44,10 @@ const CANARY_NAME = "FACTORY_CHECK_CANARY"
 const checkEnvLeaks = async (
   box: Pick<sandcastle.Sandbox, "exec">,
   name: string,
-  envContext: EnvContext
+  envContext: EnvContext,
+  signal: AbortSignal
 ) => {
-  const result = await box.exec(ENV_DUMP_COMMAND)
+  const result = await until(box.exec(ENV_DUMP_COMMAND), signal)
   const env = result.exitCode === 0 ? parseEnvDump(result.stdout) : undefined
   if (!env) {
     console.log(
@@ -66,12 +68,14 @@ const checkEnvLeaks = async (
 /**
  * Check the sandbox of the project at `repoRoot`, whose working directory
  * this must run in: Sandcastle anchors its worktrees there, as it does an
- * agent's. It returns how many checks failed.
+ * agent's. It returns how many checks failed. Once `signal` aborts it
+ * rejects with the signal's reason, closing the sandbox.
  */
 export const checkEnvironment = async (
   factory: ResolvedFactory,
   repoRoot: string,
-  { quick }: { quick: boolean }
+  { quick }: { quick: boolean },
+  signal: AbortSignal
 ) => {
   const branch = factory.names.environmentCheckBranch
   const plan = checkPlan(factory, { quick })
@@ -104,16 +108,17 @@ export const checkEnvironment = async (
         branch,
         sandbox: sandbox(factory, 1),
       })
-      await setUpSandbox(factory, box)
+      await setUpSandbox(factory, box, signal)
       console.log(`\nSandbox ready at ${box.worktreePath}\n`)
 
       for (const check of plan) {
         if (check.kind === "env-leaks") {
-          if (!(await checkEnvLeaks(box, check.name, envContext))) failed++
+          if (!(await checkEnvLeaks(box, check.name, envContext, signal)))
+            failed++
           continue
         }
         const started = Date.now()
-        const result = await box.exec(check.command)
+        const result = await until(box.exec(check.command), signal)
         const seconds = ((Date.now() - started) / 1000).toFixed(1)
         if (result.exitCode === 0) {
           console.log(`ok    ${check.name} (${seconds}s)`)
