@@ -1,23 +1,28 @@
 // The implementer builds the ticket on its branch, or fixes a failed check.
 // `untilSandboxChecksPass` is the fix loop for the checks the host runs in
-// the sandbox and the checks the branch weakens, `untilCiPasses` the one for
-// any branch the host has pushed.
+// the sandbox, `untilCiPasses` the one for any branch the host has pushed.
+// Both scan the branch for a check it weakens.
 
 import { join } from "node:path"
 import type { Sandbox } from "@ai-hero/sandcastle"
 import {
   DONE_OR_BLOCKED,
   DONE_OR_BLOCKED_PROMPT,
+  listFindings,
 } from "../../shared/answers.mts"
-import { untilChecksPass } from "../../shared/checks.mts"
+import {
+  untilCiPasses as untilCiAndScanPass,
+  untilChecksPass,
+} from "../../shared/checks.mts"
 import { waitForChecks } from "../../shared/ci.mts"
 import { agentFor } from "../../shared/agents.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
 import { TicketFailure } from "../../shared/failures.mts"
-import { git, push } from "../../shared/host.mts"
+import { REPO, ghJson, git, host, push } from "../../shared/host.mts"
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
+import type { Finding } from "../../shared/weakened-checks.mts"
 
 export const NO_FAILURE = "None: this is the first attempt."
 
@@ -60,6 +65,21 @@ export const implement = async (
   }
 }
 
+/** What `head`, the branch or a commit on it, adds to the base, for the scan. */
+export const branchDiff = (factory: ResolvedFactory, head: string) =>
+  git(
+    // Paths as they are, not quoted, so the scan reads their names.
+    "-c",
+    "core.quotePath=false",
+    "diff",
+    "--find-renames",
+    "--no-color",
+    "--no-ext-diff",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+    `${factory.names.baseRef}...${head}`
+  )
+
 /**
  * Run every check in the ticket's sandbox, and scan the branch for a check it
  * weakens. On a failure or a finding the implementer gets them, up to
@@ -78,19 +98,7 @@ export const untilSandboxChecksPass = async (
     factory.checks,
     maxCheckFixes,
     signal,
-    () =>
-      git(
-        // Paths as they are, not quoted, so the scan reads their names.
-        "-c",
-        "core.quotePath=false",
-        "diff",
-        "--find-renames",
-        "--no-color",
-        "--no-ext-diff",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        `${factory.names.baseRef}...${ticket.branch}`
-      ),
+    () => branchDiff(factory, ticket.branch),
     async (failure, attempt) => {
       console.log(
         `  #${ticket.number}: the checks failed or the branch weakens one. Fix attempt ${attempt}/${maxCheckFixes}.`
@@ -110,41 +118,60 @@ export const untilSandboxChecksPass = async (
 }
 
 /**
- * Wait for CI on the branch's pushed head. On a failure the implementer gets
- * the log, up to `limits.maxCiFixes` times, and the host pushes each fix.
+ * Wait for CI on the branch's pushed head, and scan the branch for a check it
+ * weakens beyond the `known` ones. On a failure or a new finding the
+ * implementer gets them, up to `limits.maxCiFixes` times, and the host pushes
+ * each fix. Then pull request `pullRequest` lists the branch's findings.
  */
 export const untilCiPasses = async (
   factory: ResolvedFactory,
   box: Pick<Sandbox, "run" | "exec">,
   ticket: Ticket,
+  pullRequest: string,
+  known: readonly Finding[],
   signal: AbortSignal
 ) => {
   const { maxCiFixes, ciFixIterations } = factory.limits
-  for (let fixes = 0; ; fixes++) {
-    const sha = git("rev-parse", ticket.branch)
-    const ci = await waitForChecks(factory.timeouts, sha, signal)
-    if (ci.passed) return
-    if (fixes === maxCiFixes) {
-      throw new TicketFailure(
-        `CI still fails after ${maxCiFixes} fix attempts.`
+  const findings = await untilCiAndScanPass(
+    maxCiFixes,
+    known,
+    () =>
+      waitForChecks(factory.timeouts, git("rev-parse", ticket.branch), signal),
+    () => branchDiff(factory, ticket.branch),
+    async (failure, attempt) => {
+      console.log(
+        `  #${ticket.number}: CI failed or the branch weakens a check. Fix attempt ${attempt}/${maxCiFixes}.`
+      )
+      const sha = git("rev-parse", ticket.branch)
+      await implement(factory, box, ticket, failure, ciFixIterations, signal)
+      if (git("rev-parse", ticket.branch) === sha) return false
+      push(ticket.branch, sha)
+      return true
+    }
+  )
+  // The list only informs a person: CI passed, so a failure to edit it
+  // doesn't fail the ticket.
+  try {
+    const { body } = ghJson<{ body: string }>(
+      "pr",
+      "view",
+      pullRequest,
+      "--repo",
+      REPO,
+      "--json",
+      "body"
+    )
+    const listed = listFindings(body, ticket.number, findings)
+    if (listed !== body.trim()) {
+      host(
+        "gh",
+        ["pr", "edit", pullRequest, "--repo", REPO, "--body-file", "-"],
+        listed
       )
     }
-    console.log(
-      `  #${ticket.number}: CI failed. Fix attempt ${fixes + 1}/${maxCiFixes}.`
+  } catch (error) {
+    console.warn(
+      `  #${ticket.number}: couldn't list the weakened checks on ${pullRequest}: ${String(error).split("\n")[0]}`
     )
-    await implement(
-      factory,
-      box,
-      ticket,
-      `CI failed on the pushed branch.\n\n${ci.log}`,
-      ciFixIterations,
-      signal
-    )
-    if (git("rev-parse", ticket.branch) === sha) {
-      throw new TicketFailure(
-        "CI failed, and the implementer committed no fix."
-      )
-    }
-    push(ticket.branch, sha)
   }
 }

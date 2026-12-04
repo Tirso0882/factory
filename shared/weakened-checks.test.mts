@@ -159,6 +159,23 @@ describe("weakenedChecks", () => {
     ],
     ["a focused test", "src/a.test.ts", 'it.only("adds", () => {})'],
     ["a focused test", "src/a.test.ts", 'test.only("adds", () => {})'],
+    ["a skipped test", "shared/a.test.mts", 't.skip("needs a network")'],
+    ["a skipped test", "shared/a.test.mts", "ctx.skip()"],
+    [
+      "a skipped test",
+      "shared/a.test.mts",
+      'it("adds", { skip: true }, () => {})',
+    ],
+    [
+      "a skipped test",
+      "shared/a.test.mts",
+      'it("adds", { skip: "flaky on CI" }, () => {})',
+    ],
+    [
+      "a focused test",
+      "shared/a.test.mts",
+      'it("adds", { only: true }, () => {})',
+    ],
   ]
   for (const [problem, file, text] of tests) {
     it(`finds ${problem} in ${file}: ${text}`, () => {
@@ -181,6 +198,22 @@ describe("weakenedChecks", () => {
       "const rest = lines.skip(1)",
       "const one = pick.only(a)",
       "process.exit(1)"
+    )
+    assert.deepEqual(weakenedChecks(diff), [])
+  })
+
+  it("leaves the skip and only options alone outside a test file", () => {
+    const diff = added(
+      "src/sync.ts",
+      "const options = { skip: true, only: true }"
+    )
+    assert.deepEqual(weakenedChecks(diff), [])
+  })
+
+  it("passes a test whose skip and only options are false", () => {
+    const diff = added(
+      "shared/a.test.mts",
+      'it("adds", { skip: false, only: false }, () => {})'
     )
     assert.deepEqual(weakenedChecks(diff), [])
   })

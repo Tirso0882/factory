@@ -2,7 +2,8 @@
 // back by labelling it `ready-for-agent`. The host gathers your unresolved
 // feedback and CI's failure on the branch's head, the agent fixes and answers
 // it in the pull request's sandbox, and the host pushes, posts the replies,
-// removes the label and waits for CI.
+// removes the label and waits for CI, scanning the branch for a check the
+// agent weakened.
 
 import { join } from "node:path"
 import type { Sandbox } from "@ai-hero/sandcastle"
@@ -47,7 +48,8 @@ import {
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { SandboxSetupError } from "../../shared/setup.mts"
 import type { Ticket } from "../../shared/tickets.mts"
-import { untilCiPasses } from "../implement/implement.mts"
+import { weakenedChecks } from "../../shared/weakened-checks.mts"
+import { branchDiff, untilCiPasses } from "../implement/implement.mts"
 
 /** The issue the branch builds, if you wrote it: what the review is about. */
 const readIssue = (factory: ResolvedFactory, branch: string) => {
@@ -129,6 +131,8 @@ const addressReview = async (
   await setUpSandbox(factory, box, signal)
   const worktree = box.worktreePath
   const before = git("-C", worktree, "rev-parse", "HEAD")
+  // What the branch weakened before the session: the pull request lists it.
+  const known = weakenedChecks(branchDiff(factory, before))
 
   const answer = await runAddresser(
     factory,
@@ -176,7 +180,9 @@ const addressReview = async (
       "CI fails on the branch, and the agent committed no fix."
     )
   }
-  if (commits > 0) await untilCiPasses(factory, box, ticket, signal)
+  if (commits > 0) {
+    await untilCiPasses(factory, box, ticket, String(pr.number), known, signal)
+  }
   return { commits, replies: replies.length, comments: comments.length }
 }
 

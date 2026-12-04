@@ -126,6 +126,17 @@ const SKIPPED_TESTS = [
   { problem: "a skipped test", pattern: /@pytest\.mark\.skip\b/ },
 ]
 
+/**
+ * node:test's own ways to leave a test out: the test context's `t.skip()`,
+ * and the `skip` and `only` options. Only in a test file, where an object's
+ * `skip: true` is a test's option rather than some other setting.
+ */
+const SKIPPED_NODE_TESTS = [
+  { problem: "a skipped test", pattern: /\b(?:t|ctx)\.skip\(/ },
+  { problem: "a skipped test", pattern: /\bskip\s*:\s*(?:true\b|["'`])/ },
+  { problem: "a focused test", pattern: /\bonly\s*:\s*true\b/ },
+]
+
 /** Whether `index` in a line of code falls inside a quoted string. */
 const inString = (text: string, index: number) => {
   let quote: string | undefined
@@ -170,16 +181,16 @@ const explained = (text: string, start: number, above: string | undefined) => {
 }
 
 /** What an added line weakens, in a few words each. */
-const problems = ({ text, above }: AddedLine) => [
+const problems = ({ file, text, above }: AddedLine) => [
   ...SUPPRESSIONS.flatMap(({ name, directive }) => {
     const match = matchInCode(text, directive)
     return match && !explained(text, match.index, above)
       ? [`${name} with no comment saying why`]
       : []
   }),
-  ...SKIPPED_TESTS.filter(({ pattern }) => matchInCode(text, pattern)).map(
-    ({ problem }) => problem
-  ),
+  ...[...SKIPPED_TESTS, ...(isTestFile(file) ? SKIPPED_NODE_TESTS : [])]
+    .filter(({ pattern }) => matchInCode(text, pattern))
+    .map(({ problem }) => problem),
 ]
 
 /** What `diff`, a branch's `git diff`, adds that weakens a check. */
@@ -200,6 +211,19 @@ export const weakenedChecks = (diff: string): Finding[] => {
       .filter(isTestFile)
       .map((file) => ({ file, problem: "a deleted test file" })),
   ]
+}
+
+/** A finding by what it is, not where: a line moves when lines above it do. */
+const findingKey = ({ file, text, problem }: Finding) =>
+  JSON.stringify([file, text, problem])
+
+/** The `findings` that aren't among the `known` ones. */
+export const newFindings = (
+  findings: readonly Finding[],
+  known: readonly Finding[]
+) => {
+  const knownKeys = new Set(known.map(findingKey))
+  return findings.filter((finding) => !knownKeys.has(findingKey(finding)))
 }
 
 /** A finding on one line: where it is, what's wrong, and the line. */

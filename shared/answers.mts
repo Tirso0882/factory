@@ -92,13 +92,80 @@ const CONVENTIONAL_TITLE =
 const FOOTER =
   "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
 
-/** The weakened checks the fix attempts left, for a person to look at. */
-const findingsSection = (findings: readonly Finding[]) =>
-  [
-    "## For a person to look at",
-    "The branch weakens these checks, and the fix attempts left them:",
-    findingList(findings),
-  ].join("\n\n")
+const PERSON_HEADING = "## For a person to look at"
+const FINDINGS_INTRO =
+  "The branch weakens these checks, and the fix attempts left them:"
+
+/**
+ * `body` with one "For a person to look at" section, just before its line
+ * closing `issue`: the writer's own notes from any such sections it has, then
+ * `findings`, the weakened checks the fix attempts left, which replace any
+ * the host listed before. The host lists the findings itself, so no agent
+ * can leave them out.
+ */
+const withPersonSection = (
+  body: string,
+  issue: number,
+  findings: readonly Finding[]
+) => {
+  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  const notes: string[] = []
+  const rest: string[] = []
+  // Where we are: outside the section, in the writer's notes, or in the
+  // host's findings, which run to the section's end.
+  let at: "outside" | "notes" | "findings" = "outside"
+  let found = false
+  for (const line of body.split("\n")) {
+    if (/^#{2,3}\s+For a person to look at\s*$/i.test(line)) {
+      at = "notes"
+      found = true
+      continue
+    }
+    // The next section, a rule (the footer's) or the closing line ends it.
+    if (/^#{1,2}\s|^---\s*$/.test(line) || closing.test(line)) at = "outside"
+    if (at === "outside") {
+      rest.push(line)
+      continue
+    }
+    if (line.trim() === FINDINGS_INTRO) at = "findings"
+    if (at === "notes") notes.push(line)
+  }
+  const parts = [
+    notes.join("\n").trim(),
+    ...(findings.length === 0 ? [] : [FINDINGS_INTRO, findingList(findings)]),
+  ].filter((part) => part !== "")
+  if (!found && parts.length === 0) return body
+  const others = rest
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+  if (parts.length === 0) return others
+  const section = [PERSON_HEADING, ...parts].join("\n\n")
+  const lines = others.split("\n")
+  const closingAt = lines.findLastIndex((line) => closing.test(line))
+  if (closingAt === -1) return `${others}\n\n${section}`
+  const before = lines.slice(0, closingAt).join("\n").trim()
+  const after = lines.slice(closingAt).join("\n")
+  return [before, section, after].filter((part) => part !== "").join("\n\n")
+}
+
+/**
+ * An open pull request's `body` with `findings`, the weakened checks the
+ * branch has now, in its "For a person to look at" section, in place of the
+ * ones it listed.
+ */
+export const listFindings = (
+  body: string,
+  issue: number,
+  findings: readonly Finding[]
+) => {
+  // GitHub keeps a body edited on its site with Windows line endings.
+  const trimmed = body.replace(/\r\n/g, "\n").trim()
+  const footed = trimmed.endsWith(FOOTER)
+  const text = footed ? trimmed.slice(0, -FOOTER.length).trimEnd() : trimmed
+  const listed = withPersonSection(text, issue, findings)
+  return footed ? `${listed}\n\n${FOOTER}` : listed
+}
 
 /** The line a pull request past `limits.largeDiffLines` opens with. */
 const largeDiffNote = (size: DiffSize) =>
@@ -107,8 +174,7 @@ const largeDiffNote = (size: DiffSize) =>
 /**
  * The pull request the host opens for issue `issue`: the reviewer's title on one
  * line, and its body with the weakened checks that survived, a closing line
- * for the issue and the factory's footer. A `largeDiff` opens the body. The
- * host lists the findings itself, so no agent can leave them out. A title
+ * for the issue and the factory's footer. A `largeDiff` opens the body. A title
  * that isn't a conventional commit is the host's to warn of: release tooling
  * may read it.
  */
@@ -121,13 +187,12 @@ export const finishPullRequest = (
   const title = draft.title.trim().split("\n")[0] ?? ""
   let body = draft.body.trim()
   if (largeDiff) body = `${largeDiffNote(largeDiff)}\n\n${body}`
-  if (findings.length > 0) body += `\n\n${findingsSection(findings)}`
   if (!new RegExp(`\\b(Closes|Fixes|Resolves) #${issue}\\b`, "i").test(body)) {
     body += `\n\nCloses #${issue}`
   }
   return {
     title,
-    body: `${body}\n\n${FOOTER}`,
+    body: `${withPersonSection(body, issue, findings)}\n\n${FOOTER}`,
     titleIsConventional: CONVENTIONAL_TITLE.test(title),
   }
 }

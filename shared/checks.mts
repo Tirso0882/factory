@@ -1,15 +1,17 @@
-// The host runs the project's checks in a ticket's sandbox, rather than
-// taking the agent's word that they pass, and scans the branch for a check
-// it weakens. It hands a failure back to be fixed the way it hands back CI's.
+// The host runs the project's checks in a ticket's sandbox, and waits for CI
+// on the pushed branch, rather than taking the agent's word that they pass,
+// and scans the branch for a check it weakens after each. It hands a failure
+// or a finding back to be fixed.
 
 import type { Sandbox } from "@ai-hero/sandcastle"
-import { MAX_LOG_CHARS, MAX_LOG_CHARS_PER_CHECK } from "./ci.mts"
+import { type CiResult, MAX_LOG_CHARS, MAX_LOG_CHARS_PER_CHECK } from "./ci.mts"
 import type { Check } from "./factory.mts"
 import { TicketFailure } from "./failures.mts"
 import { until } from "./until.mts"
 import {
   type Finding,
   findingList,
+  newFindings,
   weakenedChecks,
 } from "./weakened-checks.mts"
 
@@ -122,6 +124,46 @@ export const untilChecksPass = async (
       if (failed.length === 0) return { findings, results }
       throw new TicketFailure(
         "The checks failed, and the implementer committed no fix."
+      )
+    }
+  }
+}
+
+/**
+ * Wait for CI with `ci()`, and scan `diff()`, the branch's diff, for a check
+ * it weakens, until CI passes and the branch adds no finding beyond the
+ * `known` ones, which a person already has listed. On a failure or a new
+ * finding `fix` gets them, up to `maxFixes` times, and says whether it
+ * committed, and pushed, a fix. CI that still fails hands the ticket to a
+ * person; a finding that survives doesn't. The branch's findings at the end,
+ * known and new, for the pull request to list.
+ */
+export const untilCiPasses = async (
+  maxFixes: number,
+  known: readonly Finding[],
+  ci: () => Promise<CiResult>,
+  diff: () => string,
+  fix: (failure: string, attempt: number) => Promise<boolean>
+): Promise<Finding[]> => {
+  for (let fixes = 0; ; fixes++) {
+    const findings = weakenedChecks(diff())
+    const fresh = newFindings(findings, known)
+    const result = await ci()
+    if (result.passed && fresh.length === 0) return findings
+    if (fixes === maxFixes) {
+      if (result.passed) return findings
+      throw new TicketFailure(`CI still fails after ${maxFixes} fix attempts.`)
+    }
+    const failure = [
+      ...(result.passed
+        ? []
+        : [`CI failed on the pushed branch.\n\n${result.log}`]),
+      ...(fresh.length === 0 ? [] : [findingsLog(fresh)]),
+    ].join("\n\n")
+    if (!(await fix(failure, fixes + 1))) {
+      if (result.passed) return findings
+      throw new TicketFailure(
+        "CI failed, and the implementer committed no fix."
       )
     }
   }

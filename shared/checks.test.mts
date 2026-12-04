@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { checkResultsText, untilChecksPass } from "./checks.mts"
+import { checkResultsText, untilChecksPass, untilCiPasses } from "./checks.mts"
 import { TicketFailure } from "./failures.mts"
 
 type Exec = { exitCode: number; stdout?: string; stderr?: string }
@@ -338,6 +338,186 @@ line 38
 line 39
 line 40
 line 41`
+    )
+  })
+})
+
+describe("untilCiPasses", () => {
+  /** A branch diff that adds `line` to src/a.ts, as its line 3. */
+  const adding = (...lines: string[]) =>
+    [
+      "diff --git a/src/a.ts b/src/a.ts",
+      "--- a/src/a.ts",
+      "+++ b/src/a.ts",
+      `@@ -1,2 +1,${2 + lines.length} @@`,
+      " const a = 1",
+      " const b = 2",
+      ...lines.map((line) => `+${line}`),
+    ].join("\n")
+  const IGNORE = {
+    file: "src/a.ts",
+    line: 3,
+    text: "// @ts-ignore",
+    problem: "a @ts-ignore with no comment saying why",
+  }
+  const SKIP = {
+    file: "src/a.ts",
+    line: 4,
+    text: 'it.skip("adds", () => {})',
+    problem: "a skipped test",
+  }
+  const passed = async () => ({ passed: true as const })
+  const failed = (log: string) => async () => ({ passed: false as const, log })
+
+  it("scans what a CI fix commits, and hands a finding back with its file and line", async () => {
+    const results = [failed("not ok 1 - adds"), passed, passed]
+    const diffs = ["", adding("// @ts-ignore"), ""]
+    const fixes: string[] = []
+    const left = await untilCiPasses(
+      2,
+      [],
+      () => results.shift()!(),
+      () => diffs.shift()!,
+      async (failure) => {
+        fixes.push(failure)
+        return true
+      }
+    )
+    assert.equal(fixes.length, 2)
+    assert.equal(fixes[0], "CI failed on the pushed branch.\n\nnot ok 1 - adds")
+    assert.match(
+      fixes[1]!,
+      /^## Weakened checks[\s\S]*- src\/a\.ts:3: a @ts-ignore with no comment saying why: `\/\/ @ts-ignore`$/u
+    )
+    assert.deepEqual(left, [])
+  })
+
+  it("scans what a review addresser session committed before CI's first answer", async () => {
+    const fixes: string[] = []
+    const diffs = [adding("// @ts-ignore"), ""]
+    await untilCiPasses(
+      2,
+      [],
+      passed,
+      () => diffs.shift()!,
+      async (failure) => {
+        fixes.push(failure)
+        return true
+      }
+    )
+    assert.equal(fixes.length, 1)
+    assert.match(fixes[0]!, /## Weakened checks/u)
+  })
+
+  it("hands back only the findings the pull request doesn't list yet", async () => {
+    const fixes: string[] = []
+    const diffs = [adding("// @ts-ignore", 'it.skip("adds", () => {})')]
+    const left = await untilCiPasses(
+      2,
+      [IGNORE],
+      passed,
+      () => diffs[0]!,
+      async (failure) => {
+        fixes.push(failure)
+        return true
+      }
+    )
+    assert.equal(fixes.length, 2)
+    assert.match(fixes[0]!, /a skipped test/u)
+    assert.doesNotMatch(fixes[0]!, /@ts-ignore/u)
+    assert.deepEqual(left, [IGNORE, SKIP])
+  })
+
+  it("asks for no fix when CI passes and the branch adds only listed findings", async () => {
+    let fixes = 0
+    const left = await untilCiPasses(
+      2,
+      [IGNORE],
+      passed,
+      () => adding("// @ts-ignore"),
+      async () => {
+        fixes++
+        return true
+      }
+    )
+    assert.equal(fixes, 0)
+    assert.deepEqual(left, [IGNORE])
+  })
+
+  it("hands CI's failure and the new findings over together", async () => {
+    const results = [failed("not ok 1 - adds"), passed]
+    const diffs = [adding("// @ts-ignore"), ""]
+    const fixes: string[] = []
+    await untilCiPasses(
+      2,
+      [],
+      () => results.shift()!(),
+      () => diffs.shift()!,
+      async (failure) => {
+        fixes.push(failure)
+        return true
+      }
+    )
+    assert.match(
+      fixes[0]!,
+      /^CI failed on the pushed branch\.\n\nnot ok 1 - adds\n\n## Weakened checks/u
+    )
+  })
+
+  it("returns a new finding the implementer leaves as it is, rather than failing the ticket", async () => {
+    let fixes = 0
+    const left = await untilCiPasses(
+      2,
+      [],
+      passed,
+      () => adding("// @ts-ignore"),
+      async () => {
+        fixes++
+        return false
+      }
+    )
+    assert.equal(fixes, 1)
+    assert.deepEqual(left, [IGNORE])
+  })
+
+  it("returns a new finding that survives the fix attempts", async () => {
+    let fixes = 0
+    const left = await untilCiPasses(
+      2,
+      [],
+      passed,
+      () => adding("// @ts-ignore"),
+      async () => {
+        fixes++
+        return true
+      }
+    )
+    assert.equal(fixes, 2)
+    assert.deepEqual(left, [IGNORE])
+  })
+
+  it("hands the ticket to a person when CI still fails after the fix attempts", async () => {
+    await assert.rejects(
+      untilCiPasses(2, [], failed("not ok"), noDiff, async () => true),
+      (error: Error) => {
+        assert.ok(error instanceof TicketFailure)
+        assert.equal(error.message, "CI still fails after 2 fix attempts.")
+        return true
+      }
+    )
+  })
+
+  it("hands the ticket to a person when the implementer commits no fix for CI", async () => {
+    await assert.rejects(
+      untilCiPasses(2, [], failed("not ok"), noDiff, async () => false),
+      (error: Error) => {
+        assert.ok(error instanceof TicketFailure)
+        assert.equal(
+          error.message,
+          "CI failed, and the implementer committed no fix."
+        )
+        return true
+      }
     )
   })
 })
