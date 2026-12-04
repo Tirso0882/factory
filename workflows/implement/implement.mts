@@ -1,6 +1,7 @@
 // The implementer builds the ticket on its branch, or fixes a failed check.
 // `untilSandboxChecksPass` is the fix loop for the checks the host runs in
-// the sandbox, `untilCiPasses` the one for any branch the host has pushed.
+// the sandbox and the checks the branch weakens, `untilCiPasses` the one for
+// any branch the host has pushed.
 
 import { join } from "node:path"
 import type { Sandbox } from "@ai-hero/sandcastle"
@@ -60,8 +61,10 @@ export const implement = async (
 }
 
 /**
- * Run every check in the ticket's sandbox. On a failure the implementer gets
- * the failed checks' output, up to `limits.maxCheckFixes` times.
+ * Run every check in the ticket's sandbox, and scan the branch for a check it
+ * weakens. On a failure or a finding the implementer gets them, up to
+ * `limits.maxCheckFixes` times. The findings that survive, for the pull
+ * request to list.
  */
 export const untilSandboxChecksPass = async (
   factory: ResolvedFactory,
@@ -70,29 +73,38 @@ export const untilSandboxChecksPass = async (
   signal: AbortSignal
 ) => {
   const { maxCheckFixes, ciFixIterations } = factory.limits
-  await untilChecksPass(
+  return untilChecksPass(
     box,
     factory.checks,
     maxCheckFixes,
     signal,
+    () =>
+      git(
+        // Paths as they are, not quoted, so the scan reads their names.
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--find-renames",
+        "--no-color",
+        "--no-ext-diff",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        `${factory.names.baseRef}...${ticket.branch}`
+      ),
     async (failure, attempt) => {
       console.log(
-        `  #${ticket.number}: the checks failed. Fix attempt ${attempt}/${maxCheckFixes}.`
+        `  #${ticket.number}: the checks failed or the branch weakens one. Fix attempt ${attempt}/${maxCheckFixes}.`
       )
       const sha = git("rev-parse", ticket.branch)
       await implement(
         factory,
         box,
         ticket,
-        `The host ran the checks in this sandbox after the last session.\n\n${failure}`,
+        `The host ran the checks in this sandbox after the last session, and scanned the branch for a check it weakens.\n\n${failure}`,
         ciFixIterations,
         signal
       )
-      if (git("rev-parse", ticket.branch) === sha) {
-        throw new TicketFailure(
-          "The checks failed, and the implementer committed no fix."
-        )
-      }
+      return git("rev-parse", ticket.branch) !== sha
     }
   )
 }

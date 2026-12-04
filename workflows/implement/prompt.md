@@ -24,7 +24,7 @@ Here is the issue, your maintainer's comments on it and its parent issue, fetche
 
 </failed-checks>
 
-If there is a failure above, a previous session built this branch and a check failed on it: either the host ran the checks in this sandbox, or CI ran them on the pushed branch. Fix what the output shows, reproduce it locally first where you can, and don't redo work that's already done.
+If there is a failure above, a previous session built this branch and a check failed on it: either the host ran the checks in this sandbox, or CI ran them on the pushed branch. Or the host found a check the branch weakens, by file and line. Fix what the output shows, reproduce it locally first where you can, and don't redo work that's already done.
 
 # WHERE THINGS ARE
 
@@ -67,7 +67,7 @@ While you work, run the narrowest check that covers your change, such as one tes
 
 If `AGENTS.md` or `CLAUDE.md` names other commands for the kind of change you made, such as a build, run them too. Leave to CI what needs Docker, which the sandbox doesn't have.
 
-Never weaken a check to make it pass: no skipped tests, no `eslint-disable`, `# type: ignore` or `# noqa` without a comment saying why it's right.
+Never weaken a check to make it pass: no skipped or focused tests, no deleted test files, and no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `# type: ignore` or `# noqa` without a comment saying why it's right, on its line or the line above. The host scans what the branch adds for these, and sends you back with each one's file and line as it does a failed check. One you can't do without stays: the pull request lists it for a person to look at.
 
 # WHAT YOU CAN'T VERIFY HERE
 
