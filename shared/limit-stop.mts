@@ -12,7 +12,8 @@ export const limitStop = (
   lastRateLimit: () => RateLimit | undefined
 ) => {
   let stoppedAt: RateLimit | undefined
-  const untouched: string[] = []
+  // A ticket held in one wave comes back in the next: it's listed once.
+  const untouched = new Set<string>()
   return {
     /** Whether the ticket or pull request `subject` may start. One that
      *  may not is left untouched, for the summary. */
@@ -27,7 +28,7 @@ export const limitStop = (
         stoppedAt = last
       }
       if (stoppedAt === undefined) return true
-      untouched.push(subject)
+      untouched.add(subject)
       return false
     },
     /** Whether the run has stopped starting work. */
@@ -38,7 +39,7 @@ export const limitStop = (
       const { utilization, resetsAt } = stoppedAt
       return [
         `  ■ Stopped starting work: the subscription's usage reached ${utilization}, past limits.stopAtLimitUsage ${stopAt}.${resetsAt === undefined ? "" : ` It resets at ${resetsText(resetsAt)}.`}`,
-        ...untouched.map((subject) => `  ○ ${subject}: left untouched`),
+        ...[...untouched].map((subject) => `  ○ ${subject}: left untouched`),
       ]
     },
   }

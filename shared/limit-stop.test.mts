@@ -40,6 +40,18 @@ describe("limitStop", () => {
     assert.equal(gate.mayStart("#4"), false)
   })
 
+  it("lists a ticket held in two waves once", () => {
+    const { gate, sees } = run(0.8)
+    sees(0.9)
+    gate.mayStart("#3")
+    gate.mayStart("PR #7")
+    gate.mayStart("#3")
+    assert.deepEqual(gate.summary().slice(1), [
+      "  ○ #3: left untouched",
+      "  ○ PR #7: left untouched",
+    ])
+  })
+
   it("starts everything while usage stays at or under the setting", () => {
     const { gate, sees } = run(0.8)
     sees(0.8)

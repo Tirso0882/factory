@@ -205,6 +205,9 @@ export const runFactory = async (
   // Past `limits.stopAtLimitUsage`, nothing more starts: what's in flight
   // finishes on what's left of the subscription's limit.
   const limitGate = limitStop(limits.stopAtLimitUsage, runUsage.lastRateLimit)
+  // A task the run stopped first still starts, to report itself interrupted.
+  const mayStart = (subject: string) =>
+    stop.signal.aborted || limitGate.mayStart(subject)
   const done = new Set<number>()
   const outcomes = new Map<number, Outcome>()
   const updates = new Map<number, UpdateOutcome>()
@@ -214,8 +217,7 @@ export const runFactory = async (
     Promise.all(
       pullRequests.map((pr) =>
         withSlot(async (slot) => {
-          if (!stop.signal.aborted && !limitGate.mayStart(`PR #${pr.number}`))
-            return
+          if (!mayStart(`PR #${pr.number}`)) return
           console.log(
             `  PR #${pr.number}: merging ${baseRef} into ${pr.headRefName}`
           )
@@ -233,8 +235,7 @@ export const runFactory = async (
     Promise.all(
       pullRequests.map((pr) =>
         withSlot(async (slot) => {
-          if (!stop.signal.aborted && !limitGate.mayStart(`PR #${pr.number}`))
-            return
+          if (!mayStart(`PR #${pr.number}`)) return
           console.log(`  PR #${pr.number}: addressing your review`)
           reviewOutcomes.set(
             pr.number,
@@ -325,10 +326,8 @@ export const runFactory = async (
           break
         }
         // Each ticket is left untouched, and the planner doesn't run.
-        const held = candidates.filter(
-          (ticket) => !limitGate.mayStart(`#${ticket.number}`)
-        )
-        if (held.length > 0) {
+        for (const ticket of candidates) limitGate.mayStart(`#${ticket.number}`)
+        if (limitGate.stopped()) {
           console.log(
             "Usage is past limits.stopAtLimitUsage: no more tickets start."
           )
@@ -360,11 +359,7 @@ export const runFactory = async (
         await Promise.all(
           tickets.map((ticket) =>
             withSlot(async (slot) => {
-              if (
-                !stop.signal.aborted &&
-                !limitGate.mayStart(`#${ticket.number}`)
-              )
-                return
+              if (!mayStart(`#${ticket.number}`)) return
               done.add(ticket.number)
               outcomes.set(
                 ticket.number,

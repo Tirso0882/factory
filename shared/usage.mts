@@ -39,7 +39,7 @@ const asObject = (value: unknown): Record<string, unknown> | undefined =>
     ? (value as Record<string, unknown>)
     : undefined
 
-const numberOr = (value: unknown) =>
+const asNumber = (value: unknown) =>
   typeof value === "number" ? value : undefined
 
 /**
@@ -50,17 +50,17 @@ const numberOr = (value: unknown) =>
  */
 const nearestWindow = (info: Record<string, unknown>) => {
   let nearest = {
-    utilization: numberOr(info.utilization),
-    resetsAt: numberOr(info.resetsAt),
+    utilization: asNumber(info.utilization),
+    resetsAt: asNumber(info.resetsAt),
   }
   for (const value of Object.values(asObject(info.unifiedWindows) ?? {})) {
     const window = asObject(value)
-    const utilization = numberOr(window?.utilization)
+    const utilization = asNumber(window?.utilization)
     if (
       utilization !== undefined &&
       utilization > (nearest.utilization ?? -Infinity)
     ) {
-      nearest = { utilization, resetsAt: numberOr(window?.resetsAt) }
+      nearest = { utilization, resetsAt: asNumber(window?.resetsAt) }
     }
   }
   return nearest
