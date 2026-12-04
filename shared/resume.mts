@@ -91,7 +91,10 @@ export const runResuming = (
   const { agent } = options
   const iterations = options.maxIterations ?? 1
   const sessions = watchSessions(agent)
-  // The iterations that finished before the try that is running.
+  // The iterations that finished before the try that is running, so a try
+  // that resumes runs only what is left. A resumed iteration counts once it
+  // ends; a failed try counts the iterations before the one it failed in;
+  // a try that starts over counts none.
   let finished = 0
   const run = (runOptions: SandboxRunOptions) => {
     sessions.take()

@@ -75,15 +75,15 @@ export const stopRunFor = (error: unknown, stop: AbortController) => {
 
 /**
  * Run `run`, again after API trouble, up to `retries.agentAttempts` times.
- * Before each retry `resumable` may name the failed session, which the next
- * try gets to resume; without one it starts fresh.
+ * Before each retry `keepFailedSession` may keep the failed session and name
+ * it, for the next try to resume; without one it starts fresh.
  */
 export const withRetry = async <T,>(
   label: string,
   retries: Retries,
   signal: AbortSignal,
   run: (resume: string | undefined) => Promise<T>,
-  resumable: () => Promise<string | undefined> = async () => undefined
+  keepFailedSession: () => Promise<string | undefined> = async () => undefined
 ) => {
   let resume: string | undefined
   for (let attempt = 1; ; attempt++) {
@@ -97,7 +97,7 @@ export const withRetry = async <T,>(
       ) {
         throw error
       }
-      resume = await resumable()
+      resume = await keepFailedSession()
       console.warn(
         `  ${label} hit API trouble. ${resume === undefined ? "Retrying" : "Resuming its session"} in ${retries.delayMs / 1000}s (${attempt}/${retries.agentAttempts}).`
       )
