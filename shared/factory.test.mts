@@ -34,6 +34,7 @@ describe("resolveFactory", () => {
       branchPrefix: "factory/issue-",
       plannerBranch: "factory/planner",
       preflightBranch: "factory/preflight",
+      baseCheckBranch: "factory/base-check",
       environmentCheckBranch: "factory/environment-check",
     })
   })

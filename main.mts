@@ -11,8 +11,10 @@
 //   Plan       The host lists the open `ready-for-agent` issues you wrote and
 //              drops any with an open blocker, an open factory pull request or
 //              another run's `factory:in-progress` label (stale after
-//              `timeouts.ticketMs`). A planner picks the ones that can be
-//              built side by side.
+//              `timeouts.ticketMs`). The host runs the checks on the base
+//              branch in a sandbox, once per base commit, and stops the run
+//              if one fails. A planner picks the tickets that can be built
+//              side by side.
 //   Implement  Each issue gets a sandbox (the host's own: bwrap or seatbelt)
 //              on `factory/issue-<n>`, branched from origin/main. The
 //              implementer builds it and the reviewer checks it against the
@@ -55,14 +57,15 @@
 //   factory --address-pr 187            # only address your review of it
 
 import { parseArgs } from "node:util"
-import { startServices, stopServices } from "./environment.mts"
+import { openSandbox, startServices, stopServices } from "./environment.mts"
+import { baseCheck } from "./shared/base-check.mts"
 import { type ResolvedFactory, capParallel } from "./shared/factory.mts"
 import {
   conflictingPullRequests,
   loadTickets,
   openFactoryPullRequests,
 } from "./shared/github.mts"
-import { git } from "./shared/host.mts"
+import { deleteBranch, git } from "./shared/host.mts"
 import type { FactoryPullRequest } from "./shared/pull-requests.mts"
 import { runUsage } from "./shared/usage.mts"
 import { type Outcome, runTicket } from "./ticket.mts"
@@ -239,6 +242,26 @@ export const runFactory = async (
     return pr
   }
 
+  // The checks on the base branch, in a sandbox on a branch of its own that
+  // goes when the sandbox does.
+  const checkBase = baseCheck({
+    open: async () => {
+      const branch = names.baseCheckBranch
+      console.log(`Running the checks on ${baseRef} before any ticket starts.`)
+      deleteBranch(branch)
+      const box = await openSandbox(factory, branch, 0)
+      return {
+        ...box,
+        [Symbol.asyncDispose]: async () => {
+          await box[Symbol.asyncDispose]()
+          deleteBranch(branch)
+        },
+      }
+    },
+    setup: factory.sandbox.setup,
+    checks: factory.checks,
+  })
+
   // What the sessions cost prints even when the run throws, as it does
   // when preflight fails.
   try {
@@ -286,6 +309,15 @@ export const runFactory = async (
         if (candidates.length === 0) {
           console.log("No open, unblocked tickets. Exiting.")
           break
+        }
+
+        // A check that fails on the base fails on every ticket's branch: the
+        // run stops before any agent pays to find that out.
+        try {
+          await checkBase(git("rev-parse", baseRef), stop.signal)
+        } catch (error) {
+          if (stop.signal.aborted) break
+          throw error
         }
 
         // One ticket, or tickets you named, need no planner.

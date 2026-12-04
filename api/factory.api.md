@@ -104,6 +104,7 @@ export type Names = {
     branchPrefix: string;
     plannerBranch: string;
     preflightBranch: string;
+    baseCheckBranch: string;
     environmentCheckBranch: string;
 };
 

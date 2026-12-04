@@ -52,6 +52,8 @@ export type Names = {
   branchPrefix: string
   plannerBranch: string
   preflightBranch: string
+  /** The host checks the base branch on it before the run's first ticket. */
+  baseCheckBranch: string
   environmentCheckBranch: string
 }
 
@@ -160,8 +162,9 @@ export type FactoryConfig = {
   limits?: Partial<Limits>
   timeouts?: Partial<Timeouts>
   retries?: Partial<Retries>
-  /** Quality gates: the host runs them in the sandbox after the implementer
-   *  and the reviewer, and so does `factory check`. */
+  /** Quality gates: the host runs them in a sandbox on the base branch
+   *  before the first ticket, after the implementer and the reviewer, and so
+   *  does `factory check`. */
   checks?: readonly Check[]
   /** Environment health, such as dependencies installed or services
    *  answering. Only `factory check` runs them. */
@@ -420,6 +423,7 @@ const DEFAULT_NAMES: Names = {
   branchPrefix: "factory/issue-",
   plannerBranch: "factory/planner",
   preflightBranch: "factory/preflight",
+  baseCheckBranch: "factory/base-check",
   environmentCheckBranch: "factory/environment-check",
 }
 
