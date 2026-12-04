@@ -101,7 +101,12 @@ const buildTicket = async (
     }
     await untilSandboxChecksPass(factory, box, ticket, signal)
 
-    const reviewerSession = await review(factory, box, ticket, signal)
+    const { session: reviewerSession } = await review(
+      factory,
+      box,
+      ticket,
+      signal
+    )
     // The branch as it ships: what this scan leaves, the pull request lists,
     // and these results are its evidence.
     const { findings, results } = await untilSandboxChecksPass(
