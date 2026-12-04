@@ -57,11 +57,14 @@ factory                   # build the ready-for-agent backlog
 | `factory --parallel <n>`   | Caps the agents running at once (default 3)                      |
 | `factory --address-pr <n>` | Only addresses your review of one pull request                   |
 | `factory --update-pr <n>`  | Only merges the base branch into one pull request                |
+| `factory --review <ref>`   | Only runs the reviewer, on a local branch: see below             |
 | `factory init`             | Scaffolds `.factory/`                                            |
 | `factory check [--quick]`  | Checks the sandbox without an agent; `--quick` skips slow checks |
 | `factory preflight`        | Checks the Claude token                                          |
 
 Set `FACTORY_DEBUG=1` for full stack traces.
+
+`factory --review <ref> --issue <n>` replays a review: it puts a new local branch, `factory/issue-<n>-replay-<k>`, at `ref`, runs only the reviewer on it against issue `<n>`, and prints its report. Nothing is pushed and nothing on GitHub changes, so you can replay the same `ref` with another prompt and compare the branches. For a past pull request, `ref` is the implementer's last commit (`git fetch origin pull/<n>/head` fetches its commits). `--issue` can go when `ref` is a `factory/issue-<n>` branch. The diff the reviewer reads starts where `ref` meets the base branch, so a squash-merged pull request replays with its own diff.
 
 ## How a run works
 

@@ -60,6 +60,7 @@
 //   factory --issue 160 --parallel 1
 //   factory --update-pr 187             # only merge main into it
 //   factory --address-pr 187            # only address your review of it
+//   factory --review abc1234 --issue 67 # only the reviewer, on a local branch
 
 import { parseArgs } from "node:util"
 import { openSandbox, startServices, stopServices } from "./environment.mts"
@@ -74,6 +75,7 @@ import {
 import { deleteBranch, git } from "./shared/host.mts"
 import type { FactoryPullRequest } from "./shared/pull-requests.mts"
 import { limitStop } from "./shared/limit-stop.mts"
+import { replayIssue, reportLines } from "./shared/replay.mts"
 import { runUsage } from "./shared/usage.mts"
 import { type Outcome, runTicket } from "./ticket.mts"
 import {
@@ -82,14 +84,15 @@ import {
 } from "./workflows/address-review/address-review.mts"
 import { plan } from "./workflows/plan/plan.mts"
 import { preflight } from "./workflows/preflight/preflight.mts"
+import { replayReview } from "./workflows/review/replay.mts"
 import {
   type UpdateOutcome,
   updatePullRequest,
 } from "./workflows/update-branch/update-branch.mts"
 
 /** A run of the factory on the project `factory` describes. `args` are the
- *  command line's options: `--issue`, `--parallel`, `--update-pr` and
- *  `--address-pr`. */
+ *  command line's options: `--issue`, `--parallel`, `--update-pr`,
+ *  `--address-pr` and `--review`. */
 export const runFactory = async (
   factory: ResolvedFactory,
   args: readonly string[]
@@ -108,6 +111,7 @@ export const runFactory = async (
       parallel: { type: "string" },
       "update-pr": { type: "string" },
       "address-pr": { type: "string" },
+      review: { type: "string" },
     },
   })
 
@@ -145,6 +149,22 @@ export const runFactory = async (
   const onlyAddress = pullRequestOption("address-pr")
   if (onlyUpdate !== undefined && onlyAddress !== undefined) {
     throw new Error("--update-pr and --address-pr run on their own: pick one.")
+  }
+  // --issue names the spec here, not a ticket to build.
+  const onlyReview =
+    cli.review === undefined
+      ? undefined
+      : {
+          ref: cli.review,
+          issue: replayIssue(names, cli.review, cli.issue ?? []),
+        }
+  if (
+    onlyReview !== undefined &&
+    (onlyUpdate !== undefined || onlyAddress !== undefined)
+  ) {
+    throw new Error(
+      "--review runs on its own: drop --update-pr and --address-pr."
+    )
   }
   if (
     (onlyUpdate !== undefined || onlyAddress !== undefined) &&
@@ -212,6 +232,7 @@ export const runFactory = async (
   const outcomes = new Map<number, Outcome>()
   const updates = new Map<number, UpdateOutcome>()
   const reviewOutcomes = new Map<number, AddressOutcome>()
+  let replayed: Awaited<ReturnType<typeof replayReview>> | undefined
 
   const updatePullRequests = (pullRequests: readonly FactoryPullRequest[]) =>
     Promise.all(
@@ -383,6 +404,13 @@ export const runFactory = async (
       } else if (onlyAddress !== undefined) {
         const pr = onePullRequest(onlyAddress)
         if (pr) await addressPullRequests([pr])
+      } else if (onlyReview !== undefined) {
+        replayed = await replayReview(
+          factory,
+          onlyReview.ref,
+          onlyReview.issue,
+          stop.signal
+        )
       } else {
         await runWaves()
       }
@@ -466,10 +494,18 @@ export const runFactory = async (
         )
       }
     }
+    if (replayed !== undefined) {
+      console.log(
+        `  ✎ ${replayed.branch}: reviewed from ${replayed.start.slice(0, 7)}, with this checkout's prompt`
+      )
+      for (const line of reportLines(replayed.report))
+        console.log(`    ${line}`)
+    }
     if (
       outcomes.size === 0 &&
       updates.size === 0 &&
       reviewOutcomes.size === 0 &&
+      replayed === undefined &&
       !limitGate.stopped()
     )
       console.log("  Nothing ran.")
