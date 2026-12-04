@@ -48,7 +48,78 @@ describe("resolveFactory", () => {
       maxCiFixes: 2,
       maxCheckFixes: 2,
       addressIterations: 5,
+      maxTurns: {},
+      maxBudgetUsd: {},
     })
+  })
+
+  it("caps a role's sessions where the config says, and no other role's", () => {
+    const { limits } = resolveFactory(
+      {
+        limits: {
+          maxTurns: { implementer: 200 },
+          maxBudgetUsd: { reviewer: 2.5 },
+        },
+      },
+      host
+    )
+    assert.deepEqual(limits.maxTurns, { implementer: 200 })
+    assert.deepEqual(limits.maxBudgetUsd, { reviewer: 2.5 })
+  })
+
+  it("refuses a turn cap that isn't a positive whole number, naming the setting", () => {
+    for (const turns of [0, -3, 2.5, Number.NaN]) {
+      assert.throws(
+        () =>
+          resolveFactory(
+            { limits: { maxTurns: { implementer: turns } } },
+            host
+          ),
+        {
+          message: `limits.maxTurns.implementer must be a positive whole number, got ${turns}.`,
+        }
+      )
+    }
+  })
+
+  it("refuses a spend cap that isn't a positive number, naming the setting", () => {
+    for (const usd of [0, -1, Number.POSITIVE_INFINITY]) {
+      assert.throws(
+        () =>
+          resolveFactory({ limits: { maxBudgetUsd: { prWriter: usd } } }, host),
+        {
+          message: `limits.maxBudgetUsd.prWriter must be a positive number, got ${usd}.`,
+        }
+      )
+    }
+  })
+
+  it("refuses a cap for a role the factory doesn't have", () => {
+    assert.throws(
+      () =>
+        resolveFactory(
+          { limits: { maxTurns: { coder: 10 } as Record<string, number> } },
+          host
+        ),
+      {
+        message:
+          'limits.maxTurns: the factory has no "coder" role. Its roles: planner, implementer, reviewer, reviewAddresser, branchUpdater, prWriter, preflight.',
+      }
+    )
+  })
+
+  it("refuses a cap that isn't set per role", () => {
+    assert.throws(
+      () =>
+        resolveFactory(
+          { limits: { maxTurns: 50 as unknown as Record<string, number> } },
+          host
+        ),
+      {
+        message:
+          "limits.maxTurns sets a cap per role, such as { implementer: 100 }, got 50.",
+      }
+    )
   })
 
   it("gives an empty config today's timeouts", () => {
