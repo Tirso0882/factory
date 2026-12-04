@@ -6,21 +6,10 @@ import type { Sandbox } from "@ai-hero/sandcastle"
 import { MAX_LOG_CHARS, MAX_LOG_CHARS_PER_CHECK } from "./ci.mts"
 import type { Check } from "./factory.mts"
 import { TicketFailure } from "./failures.mts"
+import { until } from "./until.mts"
 
 /** One check's run: how it exited and what it printed. */
 export type CheckResult = { name: string; exitCode: number; output: string }
-
-/** `running`, or the signal's reason once it aborts. `exec()` takes no
- *  signal: what it started ends when the sandbox closes. */
-const until = <T,>(running: Promise<T>, signal: AbortSignal) =>
-  new Promise<T>((resolve, reject) => {
-    const abort = () => reject(signal.reason)
-    if (signal.aborted) return abort()
-    signal.addEventListener("abort", abort, { once: true })
-    running.then(resolve, reject).finally(() => {
-      signal.removeEventListener("abort", abort)
-    })
-  })
 
 /** Run each check in `box`, in order, every one even after a failure. */
 export const runChecks = async (
