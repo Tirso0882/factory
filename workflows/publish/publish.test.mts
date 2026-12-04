@@ -32,6 +32,8 @@ const DRAFT =
 const fakeBox = (replies: readonly string[]) => {
   const runs: SandboxRunOptions[] = []
   const box = {
+    // Its agent never hits API trouble, so never uses the sandbox's shell.
+    exec: async () => ({ stdout: "", stderr: "no shell", exitCode: 1 }),
     run: async (options: SandboxRunOptions) => {
       const stdout = replies[runs.length] ?? ""
       runs.push(options)
