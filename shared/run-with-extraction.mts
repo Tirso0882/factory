@@ -12,6 +12,7 @@ import type {
   SandboxRunOptions,
   SandboxRunResult,
 } from "@ai-hero/sandcastle"
+import { failAtCap } from "./agents.mts"
 import type { Retries } from "./factory.mts"
 import { TicketFailure, withRetry } from "./failures.mts"
 
@@ -105,7 +106,7 @@ export const runWithExtraction = async <T,>(
   const name = workOptions.name ?? role
   const signal = workOptions.signal ?? new AbortController().signal
   const work = await withRetry(name, retries, signal, () =>
-    box.run(workOptions)
+    failAtCap(workOptions.agent, () => box.run(workOptions))
   )
 
   let session = work.iterations.at(-1)?.sessionId
@@ -120,17 +121,20 @@ export const runWithExtraction = async <T,>(
       retries,
       signal,
       () =>
-        box.run({
-          agent: workOptions.agent,
-          name: `${name} (answer)`,
-          prompt,
-          // No completion signal: the resumed turn ends on its own, and a
-          // closing tag the agent quotes before its answer would cut it short.
-          resumeSession,
-          idleTimeoutSeconds: workOptions.idleTimeoutSeconds,
-          logging: workOptions.logging,
-          signal,
-        })
+        failAtCap(workOptions.agent, () =>
+          box.run({
+            agent: workOptions.agent,
+            name: `${name} (answer)`,
+            prompt,
+            // No completion signal: the resumed turn ends on its own, and a
+            // closing tag the agent quotes before its answer would cut it
+            // short.
+            resumeSession,
+            idleTimeoutSeconds: workOptions.idleTimeoutSeconds,
+            logging: workOptions.logging,
+            signal,
+          })
+        )
     )
     const answer = await readAnswer(extraction.stdout, output)
     if (answer.ok) return { ...work, output: answer.value }

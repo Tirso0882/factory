@@ -1,10 +1,93 @@
-// The agent for each role, from the resolved settings.
+// The agent for each role, from the resolved settings, and what becomes of a
+// session that stops at one of its role's caps.
 
 import * as sandcastle from "@ai-hero/sandcastle"
-import type { ResolvedFactory, Role } from "./factory.mts"
+import type { AgentProvider } from "@ai-hero/sandcastle"
+import type { ResolvedFactory, Role, SessionCap } from "./factory.mts"
+import { TicketFailure } from "./failures.mts"
 
-/** The agent that plays `role`, with the model and effort the settings give it. */
+/** A session stopped at a cap its role has. A person reads which one. */
+export class CapReached extends TicketFailure {}
+
+// The `result` line's subtype for each cap, as Claude Code ends a session
+// that reaches it.
+const CAP_SUBTYPES: Readonly<Record<string, SessionCap>> = {
+  error_max_turns: "maxTurns",
+  error_max_budget_usd: "maxBudgetUsd",
+}
+
+const CAP_WORDS: Readonly<Record<SessionCap, string>> = {
+  maxTurns: "turn",
+  maxBudgetUsd: "spend",
+}
+
+/** The cap a stream-json line says the session stopped at, if it says. */
+const capIn = (line: string): SessionCap | undefined => {
+  if (!line.startsWith("{")) return undefined
+  try {
+    const obj: unknown = JSON.parse(line)
+    if (typeof obj !== "object" || obj === null) return undefined
+    const { type, subtype } = obj as Record<string, unknown>
+    return type === "result" && typeof subtype === "string"
+      ? CAP_SUBTYPES[subtype]
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// Why each agent's session stopped, once one stops at a cap.
+const capsReached = new WeakMap<AgentProvider, () => string | undefined>()
+
+/** The agent that plays `role`, with the model, effort and session caps the
+ *  settings give it. */
 export const agentFor = (factory: ResolvedFactory, role: Role) => {
   const { model, effort } = factory.models[role]
-  return sandcastle.claudeCode(model, { effort })
+  const caps = {
+    maxTurns: factory.limits.maxTurns[role],
+    maxBudgetUsd: factory.limits.maxBudgetUsd[role],
+  }
+  const provider = sandcastle.claudeCode(model, {
+    effort,
+    ...(caps.maxTurns === undefined ? {} : { maxTurns: caps.maxTurns }),
+    ...(caps.maxBudgetUsd === undefined
+      ? {}
+      : { maxBudgetUsd: caps.maxBudgetUsd }),
+  })
+  let reached: string | undefined
+  const agent: typeof provider = {
+    ...provider,
+    // Claude Code's result line at a cap carries no text Sandcastle reads as
+    // an error, so a capped session could pass for a finished one. Reported
+    // as an error, it fails the run whatever Claude Code's exit code.
+    parseStreamLine: (line) => {
+      const cap = capIn(line)
+      if (cap === undefined) return provider.parseStreamLine(line)
+      reached = `A session stopped at its ${CAP_WORDS[cap]} cap: limits.${cap}.${role} is ${caps[cap]}.`
+      return [
+        ...provider.parseStreamLine(line),
+        { type: "error", message: reached },
+      ]
+    },
+  }
+  capsReached.set(agent, () => reached)
+  return agent
+}
+
+/**
+ * Run `agent`'s session. A session that stopped at one of its role's caps
+ * fails with a `CapReached` that names the cap, however the run failed.
+ */
+export const failAtCap = async <T,>(
+  agent: AgentProvider,
+  run: () => Promise<T>
+): Promise<T> => {
+  try {
+    return await run()
+  } catch (error) {
+    const reason = capsReached.get(agent)?.()
+    throw reason === undefined
+      ? error
+      : new CapReached(reason, { cause: error })
+  }
 }
