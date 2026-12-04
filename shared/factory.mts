@@ -834,6 +834,13 @@ export const checkVersion = (range: string | undefined, installed: string) => {
   }
 }
 
+/** The variables the sandbox in `slot` gets: the toolchains', the
+ *  project's `env` and the agent's env files, over the rest. */
+export const sandboxEnv = (factory: ResolvedFactory, slot: number): Env => ({
+  ...factory.sandbox.env(slot),
+  ...factory.agentEnv.values,
+})
+
 /** The settings a run uses: `config`, defaults filled in, for `host`. */
 export const resolveFactory = (
   config: FactoryConfig,

@@ -3,7 +3,13 @@
 
 import * as sandcastle from "@ai-hero/sandcastle"
 import type { AgentProvider } from "@ai-hero/sandcastle"
-import type { ResolvedFactory, Role, SessionCap } from "./factory.mts"
+import {
+  type Env,
+  type ResolvedFactory,
+  type Role,
+  type SessionCap,
+  sandboxEnv,
+} from "./factory.mts"
 import { TicketFailure } from "./failures.mts"
 
 /** A session stopped at a cap its role has. A person reads which one. */
@@ -48,12 +54,23 @@ const ALSO_DENIED_TO: Readonly<Partial<Record<Role, readonly string[]>>> = {
   planner: ["Edit", "Write"],
 }
 
+// Claude Code keeps up to 30,000 characters of a command's output, and every
+// later turn of the session carries them. A project's `env`, or the agent's
+// env files, can set another value. Sandcastle refuses a key both the agent
+// and the sandbox set, so the agent then leaves it to the sandbox. The
+// project's `env` is read at slot 0: a project sets it for every slot or none.
+const OUTPUT_LENGTH = "BASH_MAX_OUTPUT_LENGTH"
+
+/** The output length every agent keeps unless its sandbox sets one. */
+const outputLength = (factory: ResolvedFactory): Env =>
+  OUTPUT_LENGTH in sandboxEnv(factory, 0) ? {} : { [OUTPUT_LENGTH]: "12000" }
+
 // Why each agent's session stopped, once one stops at a cap.
 const capsReached = new WeakMap<AgentProvider, () => string | undefined>()
 
 /** The agent that plays `role`, with the model, effort and session caps the
- *  settings give it, its subagents on the settings' subagent model, denied
- *  the tools its role doesn't use. */
+ *  settings give it, its subagents on the settings' subagent model, a cap
+ *  on the command output it keeps, denied the tools its role doesn't use. */
 export const agentFor = (factory: ResolvedFactory, role: Role) => {
   const { model, effort } = factory.models[role]
   const caps = {
@@ -62,7 +79,10 @@ export const agentFor = (factory: ResolvedFactory, role: Role) => {
   }
   const provider = sandcastle.claudeCode(model, {
     effort,
-    env: { CLAUDE_CODE_SUBAGENT_MODEL: factory.models.subagent },
+    env: {
+      ...outputLength(factory),
+      CLAUDE_CODE_SUBAGENT_MODEL: factory.models.subagent,
+    },
     ...(caps.maxTurns === undefined ? {} : { maxTurns: caps.maxTurns }),
     ...(caps.maxBudgetUsd === undefined
       ? {}

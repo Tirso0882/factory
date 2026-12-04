@@ -120,3 +120,40 @@ describe("the model an agent's subagents run on", () => {
     assert.equal(agent.env["CLAUDE_CODE_SUBAGENT_MODEL"], "claude-haiku-5-5")
   })
 })
+
+describe("how much of a command's output an agent keeps", () => {
+  for (const role of [
+    "planner",
+    "implementer",
+    "reviewer",
+    "reviewAddresser",
+    "branchUpdater",
+    "prWriter",
+    "preflight",
+  ] as const) {
+    it(`keeps 12,000 characters for the ${role} by default`, () => {
+      const agent = agentFor(resolveFactory({}, fakeHost()), role)
+      assert.equal(agent.env["BASH_MAX_OUTPUT_LENGTH"], "12000")
+    })
+  }
+
+  // Sandcastle refuses a key both the agent and the sandbox set, so the
+  // project's value reaches the agent through the sandbox alone.
+  it("leaves it to the project's env when that sets it", () => {
+    const factory = resolveFactory(
+      { env: () => ({ BASH_MAX_OUTPUT_LENGTH: "40000" }) },
+      fakeHost()
+    )
+    const agent = agentFor(factory, "implementer")
+    assert.equal(agent.env["BASH_MAX_OUTPUT_LENGTH"], undefined)
+    assert.equal(factory.sandbox.env(1)["BASH_MAX_OUTPUT_LENGTH"], "40000")
+  })
+
+  it("leaves it to the agent's env files when they set it", () => {
+    const host = fakeHost({
+      userEnv: "CLAUDE_CODE_OAUTH_TOKEN=t\nBASH_MAX_OUTPUT_LENGTH=20000\n",
+    })
+    const agent = agentFor(resolveFactory({}, host), "reviewer")
+    assert.equal(agent.env["BASH_MAX_OUTPUT_LENGTH"], undefined)
+  })
+})
