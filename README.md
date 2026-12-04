@@ -69,7 +69,7 @@ Each wave does four things:
 
 - **Update:** merges the base branch into every factory pull request that conflicts with it, with an agent resolving the conflicts.
 - **Address:** takes each factory pull request you labelled `ready-for-agent` back to an agent with your unresolved review comments.
-- **Plan:** lists the open `ready-for-agent` issues you wrote, drops the blocked ones and those another run is on, and picks which can be built side by side.
+- **Plan:** lists the open `ready-for-agent` issues you wrote, drops the blocked ones and those another run is on, and picks which can be built side by side. Before the planner, the factory runs the setup steps and the checks on the base branch in a sandbox, once per base commit: a check that fails there stops the run, naming it, before any agent starts.
 - **Build:** for each ticket, an implementer builds it on `factory/issue-<n>`, a reviewer checks it, the factory runs the checks after each of them, a writer drafts the pull request, and the factory waits for CI, handing failures back to the implementer.
 
 A ticket or pull request carries the `factory:in-progress` label while a run works on it, and loses it whatever the outcome. A label added more than `timeouts.ticketMs` ago is stale, so a run that was killed doesn't block its ticket.
@@ -101,14 +101,14 @@ export default defineFactory({
 })
 ```
 
-| Setting                                            | For                                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `checks`                                           | Quality gates the host runs after the implementer and the reviewer, and `factory check` runs too |
-| `probes`                                           | Environment health, such as dependencies installed or the database answering                     |
-| `toolchains`, `mounts`, `setup`                    | What the sandbox needs                                                                           |
-| `services`, `env`, `maxSlots`                      | A Docker Compose file of test services, and variables per parallel slot                          |
-| `standards`, `skills`, `instructions`              | Guidance for the agents                                                                          |
-| `names`, `models`, `limits`, `timeouts`, `retries` | Labels, branch names, models and limits, to override defaults                                    |
+| Setting                                            | For                                                                                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `checks`                                           | Quality gates the host runs on the base branch, after the implementer and the reviewer, and `factory check` runs too |
+| `probes`                                           | Environment health, such as dependencies installed or the database answering                                         |
+| `toolchains`, `mounts`, `setup`                    | What the sandbox needs                                                                                               |
+| `services`, `env`, `maxSlots`                      | A Docker Compose file of test services, and variables per parallel slot                                              |
+| `standards`, `skills`, `instructions`              | Guidance for the agents                                                                                              |
+| `names`, `models`, `limits`, `timeouts`, `retries` | Labels, branch names, models and limits, to override defaults                                                        |
 
 Project knowledge, such as where tests live and the commit scopes, belongs in the project's `AGENTS.md` or `CLAUDE.md`, which every agent reads. The factory's own [config](./.factory/factory.config.mts) is a working example.
 

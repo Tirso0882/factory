@@ -111,9 +111,9 @@ export default defineFactory({
   // Toolchain presets: cache mounts, a locked install and health probes.
 ${toolchains}
 
-  // Quality gates. The host runs them after the implementer and the reviewer,
-  // and so does \`factory check\`; \`slow\` ones are skipped by
-  // \`factory check --quick\`.
+  // Quality gates. The host runs them on the base branch before the first
+  // ticket, after the implementer and the reviewer, and so does
+  // \`factory check\`; \`slow\` ones are skipped by \`factory check --quick\`.
   // checks: [
 ${checkLines(on)}
   // ],
