@@ -48,6 +48,23 @@ const ALSO_DENIED_TO: Readonly<Partial<Record<Role, readonly string[]>>> = {
   planner: ["Edit", "Write"],
 }
 
+// Claude Code keeps up to 30,000 characters of a command's output, and every
+// later turn of the session carries them. A project's `env`, or the agent's
+// env files, can set another value.
+const OUTPUT_CAP = { BASH_MAX_OUTPUT_LENGTH: "12000" }
+
+/** The variables every agent gets unless its sandbox sets them: Sandcastle
+ *  refuses a key that both the agent and the sandbox set. */
+const agentDefaults = (factory: ResolvedFactory): Record<string, string> => {
+  const sandboxKeys = new Set([
+    ...Object.keys(factory.sandbox.env(0)),
+    ...Object.keys(factory.agentEnv.values),
+  ])
+  return Object.fromEntries(
+    Object.entries(OUTPUT_CAP).filter(([key]) => !sandboxKeys.has(key))
+  )
+}
+
 // Why each agent's session stopped, once one stops at a cap.
 const capsReached = new WeakMap<AgentProvider, () => string | undefined>()
 
@@ -62,7 +79,10 @@ export const agentFor = (factory: ResolvedFactory, role: Role) => {
   }
   const provider = sandcastle.claudeCode(model, {
     effort,
-    env: { CLAUDE_CODE_SUBAGENT_MODEL: factory.models.subagent },
+    env: {
+      ...agentDefaults(factory),
+      CLAUDE_CODE_SUBAGENT_MODEL: factory.models.subagent,
+    },
     ...(caps.maxTurns === undefined ? {} : { maxTurns: caps.maxTurns }),
     ...(caps.maxBudgetUsd === undefined
       ? {}

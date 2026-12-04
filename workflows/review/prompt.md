@@ -64,6 +64,8 @@ The project's checks:
 
 While you fix, run the narrowest check that covers your change, such as one test file. Don't spend your turns on full runs of every check: when you finish, the host runs every check itself, and sends a failure back to the implementer.
 
+Every turn after a command carries its output. Filter long output to what you need, such as `npm test 2>&1 | tail -40` or a `grep` for the failures, and when you want the rest, write it to a file outside the worktree, such as `"${TMPDIR:-/tmp}/test.log"`, and read only the part that matters.
+
 # REPORT
 
 When you're done, output <promise>COMPLETE</promise>, even if a check you ran still fails or a criterion is missing: say so in your report. The host then asks for your report: each acceptance criterion and its status, what you changed and why, and anything a person should look at.

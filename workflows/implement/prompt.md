@@ -67,6 +67,8 @@ While you work, run the narrowest check that covers your change, such as one tes
 
 If `AGENTS.md` or `CLAUDE.md` names other commands for the kind of change you made, such as a build, run them too. Leave to CI what needs Docker, which the sandbox doesn't have.
 
+Every turn after a command carries its output. Filter long output to what you need, such as `npm test 2>&1 | tail -40` or a `grep` for the failures, and when you want the rest, write it to a file outside the worktree, such as `"${TMPDIR:-/tmp}/test.log"`, and read only the part that matters.
+
 Never weaken a check to make it pass: no skipped or focused tests, no deleted test files, and no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `# type: ignore` or `# noqa` without a comment saying why it's right, on its line or the line above. The host scans what the branch adds for these, and sends you back with each one's file and line as it does a failed check. One you can't do without stays: the pull request lists it for a person to look at.
 
 # WHAT YOU CAN'T VERIFY HERE
