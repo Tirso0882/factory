@@ -7,7 +7,6 @@ import {
   REVIEW_REPORT,
   type ReviewReport,
   finishPullRequest,
-  reviewMarkdown,
 } from "./answers.mts"
 import { readAnswer } from "./run-with-extraction.mts"
 
@@ -89,30 +88,9 @@ describe("the reviewer's report", () => {
 
     assert.equal(answer.ok, false)
   })
-
-  it("renders as Markdown for the PR writer", () => {
-    const markdown = reviewMarkdown(report)
-
-    assert.equal(
-      markdown,
-      `### Acceptance criteria
-
-- **Met:** A turn stores both messages (test: \`test_a_turn_stores_both_messages\`)
-- **Not verifiable in the sandbox:** Checked by hand in the Compose stack
-- **Missing:** The operator sees the case
-
-### What the reviewer changed
-
-- Renamed \`user\` to \`shopper\` in the route, per the glossary.
-
-### For a person to look at
-
-- None.`
-    )
-  })
 })
 
-describe("the PR writer's draft", () => {
+describe("the reviewer's pull request", () => {
   const FOOTER =
     "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
   const read = (value: unknown) =>

@@ -791,7 +791,7 @@ describe("skills", () => {
 describe("the pull request template", () => {
   const prHost = fakeHost({ files: ["/home/dev/.claude/skills/pr/SKILL.md"] })
 
-  it("sends the PR writer to the pr skill when it's listed", () => {
+  it("sends the reviewer to the pr skill for the pull request when it's listed", () => {
     const { PULL_REQUEST_GUIDE: pullRequestGuide } = resolveFactory(
       { skills: ["pr"] },
       prHost
@@ -800,7 +800,7 @@ describe("the pull request template", () => {
     assert.doesNotMatch(pullRequestGuide, /## Summary/)
   })
 
-  it("gives the PR writer the built-in template when pr isn't listed", () => {
+  it("gives the reviewer the built-in template for the pull request when pr isn't listed", () => {
     const { PULL_REQUEST_GUIDE: pullRequestGuide } = resolveFactory(
       {},
       fakeHost()
