@@ -36,11 +36,23 @@ const capIn = (line: string): SessionCap | undefined => {
   }
 }
 
+// The tools Claude Code would give an agent that no role uses. A denied tool
+// can't be called, and its definition stays out of the session's context.
+// Deny rules hold in every permission mode, and Claude Code merges them from
+// every settings layer, so a project's own `.claude/settings.json` can't
+// allow one back. They aren't config: no setting reaches them.
+const DENIED_TO_EVERY_ROLE = ["WebFetch", "WebSearch", "NotebookEdit"]
+
+// The planner only reads: it picks tickets and edits no file.
+const ALSO_DENIED_TO: Readonly<Partial<Record<Role, readonly string[]>>> = {
+  planner: ["Edit", "Write"],
+}
+
 // Why each agent's session stopped, once one stops at a cap.
 const capsReached = new WeakMap<AgentProvider, () => string | undefined>()
 
 /** The agent that plays `role`, with the model, effort and session caps the
- *  settings give it. */
+ *  settings give it, denied the tools its role doesn't use. */
 export const agentFor = (factory: ResolvedFactory, role: Role) => {
   const { model, effort } = factory.models[role]
   const caps = {
@@ -53,6 +65,11 @@ export const agentFor = (factory: ResolvedFactory, role: Role) => {
     ...(caps.maxBudgetUsd === undefined
       ? {}
       : { maxBudgetUsd: caps.maxBudgetUsd }),
+    config: {
+      permissions: {
+        deny: [...DENIED_TO_EVERY_ROLE, ...(ALSO_DENIED_TO[role] ?? [])],
+      },
+    },
   })
   let reached: string | undefined
   const agent: typeof provider = {
