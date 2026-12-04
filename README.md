@@ -74,7 +74,7 @@ Each wave does four things:
 
 A ticket or pull request carries the `factory:in-progress` label while a run works on it, and loses it whatever the outcome. A label added more than `timeouts.ticketMs` ago is stale, so a run that was killed doesn't block its ticket.
 
-No agent can fetch a web page, search the web or edit a notebook, and the planner can't edit files: Claude Code denies those tools, whatever the config or the repo's `.claude/settings.json` says.
+No agent can fetch a web page, search the web or edit a notebook, and the planner can't use the Edit or Write tools: Claude Code denies them, whatever the config or the repo's `.claude/settings.json` says.
 
 Only issues and reviews from the repo's owner are acted on. The pull requests the factory opens carry the `factory` label.
 
