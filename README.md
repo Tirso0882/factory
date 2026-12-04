@@ -114,7 +114,7 @@ export default defineFactory({
 
 Project knowledge, such as where tests live and the commit scopes, belongs in the project's `AGENTS.md` or `CLAUDE.md`, which every agent reads. The factory's own [config](./.factory/factory.config.mts) is a working example.
 
-Agents run on Opus 5.5, with Sonnet 5.5 writing pull requests and Haiku 5.5 for preflight; `models` changes any of them.
+Agents run on Opus 5.5, with Haiku 5.5 for preflight; `models` changes any of them. The reviewer writes the pull request in its own session, quoting the checks the host ran as its evidence, so `models.prWriter` and the `prWriter` caps in `limits` do nothing; `instructions.publish` still reaches the reviewer when it writes the pull request.
 
 A session has no cap on its turns or spend unless `limits` sets one per role, such as `limits: { maxTurns: { implementer: 200 }, maxBudgetUsd: { implementer: 10 } }`. Each cap is per session, not per ticket: a ticket runs many sessions, each with the whole cap. Spend is Claude Code's estimate, and can pass `maxBudgetUsd` by one response. A session that stops at a cap hands its ticket or pull request to a person, saying which cap and its value.
 

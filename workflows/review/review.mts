@@ -3,18 +3,17 @@
 
 import { join } from "node:path"
 import type { Sandbox } from "@ai-hero/sandcastle"
-import {
-  REVIEW_PROMPT,
-  REVIEW_REPORT,
-  reviewMarkdown,
-} from "../../shared/answers.mts"
+import { REVIEW_PROMPT, REVIEW_REPORT } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
 
-/** The reviewer's report as Markdown, for the PR writer. */
+/**
+ * The reviewer's session, which ends on its report, for the host to resume
+ * and ask for the pull request.
+ */
 export const review = async (
   factory: ResolvedFactory,
   box: Pick<Sandbox, "run">,
@@ -23,7 +22,7 @@ export const review = async (
 ) => {
   const label = `#${ticket.number}`
   const name = `reviewer ${label}`
-  const { output } = await runWithExtraction(box, {
+  const { session } = await runWithExtraction(box, {
     role: "the reviewer",
     name,
     agent: agentFor(factory, "reviewer"),
@@ -46,5 +45,8 @@ export const review = async (
     output: REVIEW_REPORT,
     extractionPrompt: REVIEW_PROMPT,
   })
-  return reviewMarkdown(output)
+  if (!session) {
+    throw new Error(`${name} left no session to write the pull request in.`)
+  }
+  return session
 }

@@ -3,11 +3,7 @@
 // ticket's agent would pay to find that out, so the run stops instead.
 
 import type { Sandbox } from "@ai-hero/sandcastle"
-import {
-  MAX_CHECK_OUTPUT_LINES,
-  failedChecksSentence,
-  runChecks,
-} from "./checks.mts"
+import { checkResultsText, failedChecksSentence, runChecks } from "./checks.mts"
 import type { Check } from "./factory.mts"
 import { type SetupStep, runSetupSteps } from "./setup.mts"
 
@@ -37,14 +33,10 @@ export const baseCheck = ({ open, setup, checks }: BaseCheckRun) => {
       passed = sha
       return
     }
-    const outputs = failed.map(
-      ({ name, exitCode, output }) =>
-        `## ${name}: exit ${exitCode}\n\n${output.split("\n").slice(-MAX_CHECK_OUTPUT_LINES).join("\n")}`
-    )
     throw new Error(
       [
         `${failedChecksSentence(failed)} on the base branch at ${sha.slice(0, 7)}, so no ticket starts. Fix it there, then run the factory again.`,
-        ...outputs,
+        checkResultsText(failed),
       ].join("\n\n")
     )
   }

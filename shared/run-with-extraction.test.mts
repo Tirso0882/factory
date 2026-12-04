@@ -101,6 +101,18 @@ describe("runWithExtraction", () => {
     assert.equal(runs[1]?.maxIterations, undefined)
   })
 
+  it("returns the session its answer came from, for the host to resume", async () => {
+    const { box } = fakeBox([
+      "Built it.",
+      "Done!",
+      '<answer>{"status": "done"}</answer>',
+    ])
+
+    const result = await extract(box)
+
+    assert.equal(result.session, "s2")
+  })
+
   it("asks again in the bad answer's session, saying what was wrong", async () => {
     const { box, runs } = fakeBox([
       "Built it.",

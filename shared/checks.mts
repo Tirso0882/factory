@@ -60,6 +60,22 @@ export const failedChecksSentence = (
     : `The ${names.join(", ")} and ${last} checks ${verb}`
 }
 
+/**
+ * Each check's exit code and the end of its output, for the pull request's
+ * evidence: what the host saw, not what an agent says it saw.
+ */
+export const checkResultsText = (results: readonly CheckResult[]) =>
+  results
+    .map(
+      ({ name, exitCode, output }) =>
+        `## ${name}: exit ${exitCode}\n\n${
+          output === ""
+            ? "(no output)"
+            : output.split("\n").slice(-MAX_CHECK_OUTPUT_LINES).join("\n")
+        }`
+    )
+    .join("\n\n")
+
 /** The weakened checks for the implementer, by file and line. */
 const findingsLog = (findings: readonly Finding[]) =>
   [
@@ -75,7 +91,7 @@ const findingsLog = (findings: readonly Finding[]) =>
  * weakens, until both are clean. On a failure or a finding `fix` gets them,
  * up to `maxFixes` times, and says whether it committed a fix. A check that
  * still fails hands the ticket to a person; a finding that survives is
- * returned, for the pull request to list.
+ * returned, for the pull request to list, with the last run's results.
  */
 export const untilChecksPass = async (
   box: Pick<Sandbox, "exec">,
@@ -84,14 +100,16 @@ export const untilChecksPass = async (
   signal: AbortSignal,
   diff: () => string,
   fix: (failure: string, attempt: number) => Promise<boolean>
-): Promise<Finding[]> => {
+): Promise<{ findings: Finding[]; results: CheckResult[] }> => {
   for (let fixes = 0; ; fixes++) {
     const results = await runChecks(box, checks, signal)
     const failed = results.filter(({ exitCode }) => exitCode !== 0)
     const findings = weakenedChecks(diff())
-    if (failed.length === 0 && findings.length === 0) return []
+    if (failed.length === 0 && findings.length === 0) {
+      return { findings, results }
+    }
     if (fixes === maxFixes) {
-      if (failed.length === 0) return findings
+      if (failed.length === 0) return { findings, results }
       throw new TicketFailure(
         `${failedChecksSentence(failed, { still: true })} after ${maxFixes} fix attempts.`
       )
@@ -101,7 +119,7 @@ export const untilChecksPass = async (
       ...(findings.length === 0 ? [] : [findingsLog(findings)]),
     ].join("\n\n")
     if (!(await fix(failure, fixes + 1))) {
-      if (failed.length === 0) return findings
+      if (failed.length === 0) return { findings, results }
       throw new TicketFailure(
         "The checks failed, and the implementer committed no fix."
       )

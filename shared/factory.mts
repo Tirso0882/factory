@@ -173,6 +173,8 @@ export type FactoryConfig = {
    *  range such as `^0.1.0`. A CLI outside it stops before it does anything. */
   version?: string
   names?: Partial<Names>
+  /** Each role's model and effort. `prWriter` does nothing: the reviewer
+   *  writes the pull request, on its own model. */
   models?: Partial<Record<Role, Partial<ModelChoice>>>
   limits?: Partial<Limits>
   timeouts?: Partial<Timeouts>
@@ -202,8 +204,9 @@ export type FactoryConfig = {
    *  Redis database. `limits.parallel` is capped at it. No cap when unset. */
   maxSlots?: number
   /** Skills from `~/.claude/skills`, by name, that the agents may use. Each
-   *  is mounted read-only and linked into the sandbox's home. The PR writer
-   *  uses `pr` when it's listed, and the factory's own template when not. */
+   *  is mounted read-only and linked into the sandbox's home. The reviewer
+   *  writes the pull request with `pr` when it's listed, and the factory's
+   *  own template when not. */
   skills?: readonly string[]
   /** The project's coding standards, a file in `.factory/`. The reviewer
    *  holds each branch to it. */

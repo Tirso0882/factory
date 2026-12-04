@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { untilChecksPass } from "./checks.mts"
+import { checkResultsText, untilChecksPass } from "./checks.mts"
 import { TicketFailure } from "./failures.mts"
 
 type Exec = { exitCode: number; stdout?: string; stderr?: string }
@@ -40,6 +40,28 @@ describe("untilChecksPass", () => {
     })
     assert.deepEqual(box.calls, ["npm run typecheck", "npm test"])
     assert.deepEqual(fixes, [])
+  })
+
+  it("returns the results of the run that passed, for the pull request's evidence", async () => {
+    const box = fakeBox({
+      "npm run typecheck": [{ exitCode: 0, stdout: "tsc: no errors" }],
+      "npm test": [
+        { exitCode: 1, stdout: "not ok 1 - adds" },
+        { exitCode: 0, stdout: "ok 1 - adds", stderr: "# pass 1" },
+      ],
+    })
+    const { results } = await untilChecksPass(
+      box,
+      CHECKS,
+      2,
+      never,
+      noDiff,
+      async () => true
+    )
+    assert.deepEqual(results, [
+      { name: "typecheck", exitCode: 0, output: "tsc: no errors" },
+      { name: "test", exitCode: 0, output: "ok 1 - adds\n# pass 1" },
+    ])
   })
 
   it("hands a failing check's name and output to the fix, then runs the checks again", async () => {
@@ -140,7 +162,7 @@ describe("untilChecksPass", () => {
     const box = fakeBox({})
     const diffs = [WEAKENED, ""]
     const fixes: string[] = []
-    const left = await untilChecksPass(
+    const { findings: left } = await untilChecksPass(
       box,
       CHECKS,
       2,
@@ -181,7 +203,7 @@ describe("untilChecksPass", () => {
 
   it("returns a weakened check that survives the fix attempts, rather than failing the ticket", async () => {
     let fixes = 0
-    const left = await untilChecksPass(
+    const { findings: left } = await untilChecksPass(
       fakeBox({}),
       CHECKS,
       2,
@@ -205,7 +227,7 @@ describe("untilChecksPass", () => {
 
   it("returns a weakened check the implementer leaves as it is", async () => {
     let fixes = 0
-    const left = await untilChecksPass(
+    const { findings: left } = await untilChecksPass(
       fakeBox({}),
       CHECKS,
       2,
@@ -252,6 +274,70 @@ describe("untilChecksPass", () => {
     await assert.rejects(
       untilChecksPass(box, CHECKS, 2, stop.signal, noDiff, async () => true),
       { message: "stopped" }
+    )
+  })
+})
+
+describe("checkResultsText", () => {
+  it("shows each check's exit code and the last 40 lines of its output", () => {
+    const text = checkResultsText([
+      { name: "typecheck", exitCode: 0, output: "" },
+      {
+        name: "test",
+        exitCode: 0,
+        output: Array.from({ length: 41 }, (_, i) => `line ${i + 1}`).join(
+          "\n"
+        ),
+      },
+    ])
+    assert.equal(
+      text,
+      `## typecheck: exit 0
+
+(no output)
+
+## test: exit 0
+
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+line 26
+line 27
+line 28
+line 29
+line 30
+line 31
+line 32
+line 33
+line 34
+line 35
+line 36
+line 37
+line 38
+line 39
+line 40
+line 41`
     )
   })
 })

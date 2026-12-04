@@ -64,7 +64,7 @@ export const implement = async (
  * Run every check in the ticket's sandbox, and scan the branch for a check it
  * weakens. On a failure or a finding the implementer gets them, up to
  * `limits.maxCheckFixes` times. The findings that survive, for the pull
- * request to list.
+ * request to list, and the last run's results, for its evidence.
  */
 export const untilSandboxChecksPass = async (
   factory: ResolvedFactory,
