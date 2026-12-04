@@ -11,18 +11,18 @@ import { runWithExtraction } from "../../shared/run-with-extraction.mts"
 import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
 
 /**
- * The reviewer's session, which ends on its report, for the host to resume
- * and ask for the pull request.
+ * The reviewer's report, and its session, which ends on the report, for the
+ * host to resume and ask for the pull request.
  */
 export const review = async (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   ticket: Ticket,
   signal: AbortSignal
 ) => {
   const label = `#${ticket.number}`
   const name = `reviewer ${label}`
-  const { session } = await runWithExtraction(box, {
+  const { output: report, session } = await runWithExtraction(box, {
     role: "the reviewer",
     name,
     agent: agentFor(factory, "reviewer"),
@@ -48,5 +48,5 @@ export const review = async (
   if (!session) {
     throw new Error(`${name} left no session to write the pull request in.`)
   }
-  return session
+  return { report, session }
 }

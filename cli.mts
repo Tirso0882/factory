@@ -2,7 +2,7 @@
 // it's started from, with that repo's `.factory/factory.config.mts`:
 //
 //   factory [--issue <n>]... [--parallel <n>]   build the backlog (main.mts)
-//           [--update-pr <n> | --address-pr <n>]
+//           [--update-pr <n> | --address-pr <n> | --review <ref>]
 //   factory init              scaffold .factory/ in this repo
 //   factory check [--quick]   check the sandbox without an agent
 //   factory preflight         one tiny agent call: does the token work?
@@ -17,6 +17,7 @@ const USAGE = `Usage, in a repo with .factory/factory.config.mts:
   factory [--issue <n>]... [--parallel <n>]   build the ready-for-agent backlog
   factory --update-pr <n>                     only merge the base branch into it
   factory --address-pr <n>                    only address your review of it
+  factory --review <ref> [--issue <n>]        only the reviewer, on a local branch
   factory check [--quick]                     check the sandbox, no tokens spent
   factory preflight                           check the Claude token
   factory --version`
