@@ -143,7 +143,8 @@ describe("resolveFactory", () => {
   it("gives an empty config today's model and effort for each role", () => {
     const { models } = resolveFactory({}, host)
     assert.deepEqual(models, {
-      planner: { model: "claude-opus-5-5", effort: "high" },
+      subagent: "claude-sonnet-5-5",
+      planner: { model: "claude-sonnet-5-5", effort: "high" },
       implementer: { model: "claude-opus-5-5", effort: "medium" },
       reviewer: { model: "claude-opus-5-5", effort: "high" },
       reviewAddresser: { model: "claude-opus-5-5", effort: "high" },
@@ -184,6 +185,18 @@ describe("resolveFactory", () => {
       effort: "max",
     })
     assert.equal(models.planner.effort, "high")
+  })
+
+  it("uses the subagent model the config sets and keeps the roles'", () => {
+    const { models } = resolveFactory(
+      { models: { subagent: "claude-haiku-5-5" } },
+      host
+    )
+    assert.equal(models.subagent, "claude-haiku-5-5")
+    assert.deepEqual(models.reviewer, {
+      model: "claude-opus-5-5",
+      effort: "high",
+    })
   })
 
   it("uses a timeout the config sets and keeps the others", () => {

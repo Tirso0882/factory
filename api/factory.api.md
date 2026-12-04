@@ -33,7 +33,9 @@ export type Env = Record<string, string>;
 export type FactoryConfig = {
     version?: string;
     names?: Partial<Names>;
-    models?: Partial<Record<Role, Partial<ModelChoice>>>;
+    models?: Partial<Record<Role, Partial<ModelChoice>>> & {
+        subagent?: string;
+    };
     limits?: Partial<Limits>;
     timeouts?: Partial<Timeouts>;
     retries?: Partial<Retries>;
