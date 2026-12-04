@@ -76,6 +76,7 @@ export type Limits = {
     largeDiffLines: number;
     maxTurns: Partial<Record<Role, number>>;
     maxBudgetUsd: Partial<Record<Role, number>>;
+    stopAtLimitUsage?: number;
 };
 
 // @public

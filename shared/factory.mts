@@ -97,6 +97,12 @@ export type Limits = {
    *  that stops at its cap hands its ticket or pull request to a person.
    *  Each cap is per session, not per ticket. No cap when unset. */
   maxBudgetUsd: Partial<Record<Role, number>>
+  /** The fraction of the subscription's limit, from 0 to 1, past which the
+   *  run starts no ticket or pull request, so those in flight have the rest
+   *  to finish. It's read from the usage the sessions last saw, for whichever
+   *  window (five hours or seven days) is nearest its limit. The run never
+   *  stops for it when unset. */
+  stopAtLimitUsage?: number
 }
 
 /** A per-session cap: a key of `Limits` set by role. */
@@ -864,7 +870,7 @@ export const resolveFactory = (
   for (const role of ROLES) {
     models[role] = { ...DEFAULT_MODELS[role], ...config.models?.[role] }
   }
-  const { maxTurns, maxBudgetUsd, ...counts } = {
+  const { maxTurns, maxBudgetUsd, stopAtLimitUsage, ...counts } = {
     ...DEFAULT_LIMITS,
     ...config.limits,
   }
@@ -877,6 +883,14 @@ export const resolveFactory = (
     // Claude Code takes whole turns, and any positive spend.
     maxTurns: checkCaps("maxTurns", maxTurns, checkWhole),
     maxBudgetUsd: checkCaps("maxBudgetUsd", maxBudgetUsd, checkPositive),
+  }
+  if (stopAtLimitUsage !== undefined) {
+    if (!(stopAtLimitUsage >= 0 && stopAtLimitUsage <= 1)) {
+      throw new Error(
+        `limits.stopAtLimitUsage is a fraction of the subscription's limit, from 0 to 1, such as 0.9, got ${stopAtLimitUsage}.`
+      )
+    }
+    limits.stopAtLimitUsage = stopAtLimitUsage
   }
   checkPositive("timeouts", timeouts)
   checkWhole("retries", { agentAttempts: retries.agentAttempts })

@@ -109,14 +109,51 @@ describe("usage", () => {
       result("a", 1.25, 12),
     ])
     assert.deepEqual(logged, [
-      "  implementer #42: rate limit allowed, utilization 0.5, resets at 1796310000",
-      "  implementer #42: rate limit allowed_warning, utilization 0.82, resets at 1796310000",
+      "  implementer #42: rate limit allowed, utilization 0.5, resets at 2026-12-03 15:00 UTC",
+      "  implementer #42: rate limit allowed_warning, utilization 0.82, resets at 2026-12-03 15:00 UTC",
     ])
     assert.deepEqual(usage.sessions()[0]?.rateLimit, {
       status: "allowed_warning",
       utilization: 0.82,
       resetsAt: 1796310000,
     })
+  })
+
+  it("reads the utilization of the window nearest its limit", () => {
+    const logged: string[] = []
+    const usage = createUsage((line) => logged.push(line))
+    // As `claude --print` sent it on a real run, the windows' figures nested.
+    feed(usage.record("#42", "implementer", "implementer #42"), [
+      init("a"),
+      JSON.stringify({
+        type: "rate_limit_event",
+        rate_limit_info: {
+          status: "allowed",
+          resetsAt: 1796429400,
+          rateLimitType: "five_hour",
+          unifiedWindows: {
+            five_hour: {
+              utilization: 0.17,
+              resetsAt: 1796429400,
+              status: "allowed",
+            },
+            seven_day: {
+              utilization: 0.64,
+              resetsAt: 1796846400,
+              status: "allowed",
+            },
+          },
+        },
+      }),
+    ])
+    assert.deepEqual(usage.sessions()[0]?.rateLimit, {
+      status: "allowed",
+      utilization: 0.64,
+      resetsAt: 1796846400,
+    })
+    assert.deepEqual(logged, [
+      "  implementer #42: rate limit allowed, utilization 0.64, resets at 2026-12-09 20:00 UTC",
+    ])
   })
 
   it("logs a rate limit event without utilization or reset time", () => {
