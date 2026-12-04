@@ -7,6 +7,7 @@ import {
   REVIEW_REPORT,
   type ReviewReport,
   finishPullRequest,
+  listFindings,
 } from "./answers.mts"
 import { readAnswer } from "./run-with-extraction.mts"
 
@@ -90,9 +91,10 @@ describe("the reviewer's report", () => {
   })
 })
 
+const FOOTER =
+  "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
+
 describe("the reviewer's pull request", () => {
-  const FOOTER =
-    "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
   const read = (value: unknown) =>
     readAnswer(tagged(PULL_REQUEST_DRAFT.tag, value), PULL_REQUEST_DRAFT)
 
@@ -169,6 +171,55 @@ describe("the reviewer's pull request", () => {
     )
   })
 
+  const IGNORE = {
+    file: "src/a.ts",
+    line: 3,
+    text: "// @ts-ignore",
+    problem: "a @ts-ignore with no comment saying why",
+  }
+
+  it("puts the writer's notes and the weakened checks in one section, before the closing line", () => {
+    const pr = finishPullRequest(
+      42,
+      {
+        title: "fix(backend): x",
+        body: "It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.\n\nCloses #42",
+      },
+      [IGNORE]
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "The branch weakens these checks, and the fix attempts left them:",
+        "- src/a.ts:3: a @ts-ignore with no comment saying why: `// @ts-ignore`",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("moves a writer's section after the closing line to before it", () => {
+    const pr = finishPullRequest(42, {
+      title: "fix(backend): x",
+      body: "It fixes it.\n\nCloses #42\n\n## For a person to look at\n\n- The retry is a guess.",
+    })
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
   it("opens a large pull request with how large it is", () => {
     const pr = finishPullRequest(
       42,
@@ -204,6 +255,127 @@ describe("the reviewer's pull request", () => {
     })
 
     assert.equal(pr.titleIsConventional, false)
+  })
+})
+
+describe("listing the weakened checks on an open pull request", () => {
+  const TEST = { file: "src/cart.test.ts", problem: "a deleted test file" }
+  const IGNORE = {
+    file: "src/a.ts",
+    line: 3,
+    text: "// @ts-ignore",
+    problem: "a @ts-ignore with no comment saying why",
+  }
+
+  it("replaces the checks it listed, and keeps the writer's notes", () => {
+    const { body } = finishPullRequest(
+      42,
+      {
+        title: "fix(backend): x",
+        body: "It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.",
+      },
+      [IGNORE]
+    )
+
+    assert.equal(
+      listFindings(body, 42, [TEST]),
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "The branch weakens these checks, and the fix attempts left them:",
+        "- src/cart.test.ts: a deleted test file",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("adds the section to a pull request that had none", () => {
+    const { body } = finishPullRequest(42, {
+      title: "fix(backend): x",
+      body: "It fixes it.",
+    })
+
+    assert.equal(
+      listFindings(body, 42, [TEST]),
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The branch weakens these checks, and the fix attempts left them:",
+        "- src/cart.test.ts: a deleted test file",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("drops the section once the branch weakens nothing and the writer had no notes", () => {
+    const { body } = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [IGNORE]
+    )
+
+    assert.equal(
+      listFindings(body, 42, []),
+      ["It fixes it.", "Closes #42", FOOTER].join("\n\n")
+    )
+  })
+
+  it("merges the two sections an older pull request has into one", () => {
+    const body = [
+      "It fixes it.",
+      "## For a person to look at",
+      "- The retry is a guess.",
+      "Closes #42",
+      "## For a person to look at",
+      "The branch weakens these checks, and the fix attempts left them:",
+      "- src/a.ts:3: a @ts-ignore with no comment saying why: `// @ts-ignore`",
+      FOOTER,
+    ].join("\n\n")
+
+    assert.equal(
+      listFindings(body, 42, [IGNORE]),
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "The branch weakens these checks, and the fix attempts left them:",
+        "- src/a.ts:3: a @ts-ignore with no comment saying why: `// @ts-ignore`",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("reads a body edited on GitHub, with Windows line endings", () => {
+    const body = [
+      "It fixes it.",
+      "## For a person to look at",
+      "- The retry is a guess.",
+      "Closes #42",
+      FOOTER,
+    ]
+      .join("\n\n")
+      .replace(/\n/g, "\r\n")
+
+    assert.equal(
+      listFindings(body, 42, []),
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("leaves a pull request with nothing to list as it is", () => {
+    const body = `It fixes it.\n\n\n\nCloses #42\n\n${FOOTER}`
+
+    assert.equal(listFindings(body, 42, []), body)
   })
 })
 

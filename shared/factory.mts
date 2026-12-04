@@ -73,7 +73,10 @@ export type Limits = {
   /** Iterations the implementer gets for each fix of a failed check, CI's
    *  or the host's. */
   ciFixIterations: number
-  /** CI fixes a ticket gets before it goes to a person. */
+  /** Fixes the implementer gets for failed CI, or for a check the branch
+   *  weakens after a CI fix or a review addresser session, before CI that
+   *  still fails sends the ticket to a person. A weakened check that
+   *  survives goes in the pull request instead. */
   maxCiFixes: number
   /** Fixes the implementer gets each time the host runs the checks in the
    *  sandbox and scans the branch for a check it weakens, after the
