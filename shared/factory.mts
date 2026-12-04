@@ -83,6 +83,10 @@ export type Limits = {
   maxCheckFixes: number
   /** Iterations the review addresser gets. */
   addressIterations: number
+  /** Changed lines, lockfiles left out, past which a ticket's pull request
+   *  opens by saying it's large and may be worth splitting. It never blocks
+   *  the pull request. */
+  largeDiffLines: number
   /** Turns one session of a role may take, by role, as Claude Code counts
    *  them. A session that stops at its cap hands its ticket or pull request
    *  to a person. Each cap is per session, not per ticket. No cap when
@@ -289,6 +293,9 @@ export type ResolvedFactory = {
   maxSlots?: number
   /** The project's text for each workflow's prompt, as its prompt args. */
   prompts: ResolvedPrompts
+  /** The toolchains' lockfiles, from the repo's root. A branch's size and
+   *  the reviewer's diff leave them out. */
+  lockfiles: readonly string[]
   /** Where each agent's log goes. */
   logDir: string
 }
@@ -478,6 +485,7 @@ const DEFAULT_LIMITS: Limits = {
   maxCiFixes: 2,
   maxCheckFixes: 2,
   addressIterations: 5,
+  largeDiffLines: 700,
   maxTurns: {},
   maxBudgetUsd: {},
 }
@@ -890,6 +898,7 @@ export const resolveFactory = (
     })),
   ]
   const baseRef = `origin/${names.baseBranch}`
+  const lockfiles = sources.flatMap((s) => s.contribution.lockfiles ?? [])
   const checks = validateChecks("checks", config.checks ?? [])
   const pullRequestGuide = config.skills?.includes("pr")
     ? PR_SKILL_GUIDE
@@ -919,10 +928,11 @@ export const resolveFactory = (
       config,
       host,
       baseRef,
-      sources.flatMap((s) => s.contribution.lockfiles ?? []),
+      lockfiles,
       checks,
       pullRequestGuide
     ),
+    lockfiles: lockfiles.map((l) => l.path),
     logDir: join(host.repoRoot, ".factory", "logs"),
   }
 }

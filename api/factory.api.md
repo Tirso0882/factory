@@ -73,6 +73,7 @@ export type Limits = {
     maxCiFixes: number;
     maxCheckFixes: number;
     addressIterations: number;
+    largeDiffLines: number;
     maxTurns: Partial<Record<Role, number>>;
     maxBudgetUsd: Partial<Record<Role, number>>;
 };

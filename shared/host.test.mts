@@ -8,6 +8,7 @@ import {
   HostError,
   commitWorkInProgress,
   discardWorktree,
+  largeBranchDiff,
   push,
   remoteHead,
 } from "./host.mts"
@@ -182,5 +183,38 @@ describe("keeping the work of a ticket that stopped", () => {
         )
     )
     assert.match(git(process.cwd(), "worktree", "list"), /issue-7/)
+  })
+})
+
+describe("measuring a ticket's branch", () => {
+  const branch = "factory/issue-7"
+  const lines = (n: number) => "line\n".repeat(n)
+
+  beforeEach(() => {
+    const { host } = setUp()
+    process.chdir(host)
+    git(host, "switch", "--quiet", "-c", branch)
+    writeFileSync(join(host, "orders.ts"), lines(500))
+    writeFileSync(join(host, "orders.test.ts"), lines(300))
+    writeFileSync(join(host, "package-lock.json"), lines(2000))
+    git(host, "add", ".")
+    git(host, "commit", "--quiet", "-m", "orders")
+  })
+
+  it("flags a branch over the limit, its lockfiles left out", () => {
+    assert.deepEqual(
+      largeBranchDiff("origin/main", branch, ["package-lock.json"], 700),
+      {
+        lines: 800,
+        files: 2,
+      }
+    )
+  })
+
+  it("doesn't flag a branch under the limit once its lockfiles are left out", () => {
+    assert.equal(
+      largeBranchDiff("origin/main", branch, ["package-lock.json"], 800),
+      undefined
+    )
   })
 })
