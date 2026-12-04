@@ -169,6 +169,25 @@ describe("the reviewer's pull request", () => {
     )
   })
 
+  it("opens a large pull request with how large it is", () => {
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [],
+      { lines: 950, files: 14 }
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "> [!NOTE]\n> This pull request is large: 950 changed lines in 14 files, lockfiles left out. It may be worth splitting.",
+        "It fixes it.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
   it("takes the title's first line", () => {
     const pr = finishPullRequest(42, {
       title: "  feat(agent): x\nmore",

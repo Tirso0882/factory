@@ -3,6 +3,7 @@
 // this (cli.mts).
 
 import { execFileSync } from "node:child_process"
+import { largeDiff } from "./diff-size.mts"
 import { githubRepo } from "./remote.mts"
 
 export const host = (command: string, args: string[], input?: string) =>
@@ -30,6 +31,33 @@ export const isAheadOfBase = (baseRef: string, branch: string) => {
     return false // the branch doesn't exist yet
   }
 }
+
+/**
+ * How large `branch`'s diff against `baseRef` is, if it has more changed lines
+ * than `limit`. `lockfiles`, paths from the repo's root, are left out: a
+ * dependency bump rewrites thousands of their lines that nobody reviews.
+ */
+export const largeBranchDiff = (
+  baseRef: string,
+  branch: string,
+  lockfiles: readonly string[],
+  limit: number
+) =>
+  largeDiff(
+    onHost(`Measuring ${branch}'s diff`, () =>
+      git(
+        "diff",
+        "--numstat",
+        "--find-renames",
+        "--no-ext-diff",
+        `${baseRef}...${branch}`,
+        "--",
+        ".",
+        ...lockfiles.map((path) => `:(exclude,top)${path}`)
+      )
+    ),
+    limit
+  )
 
 /**
  * Commit what a session left uncommitted in `worktree`, untracked files too

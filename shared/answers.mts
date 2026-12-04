@@ -3,6 +3,7 @@
 
 import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
+import { type DiffSize, diffSizeText } from "./diff-size.mts"
 import { type Finding, findingList } from "./weakened-checks.mts"
 
 const MAX_REASON_CHARS = 1500
@@ -99,20 +100,27 @@ const findingsSection = (findings: readonly Finding[]) =>
     findingList(findings),
   ].join("\n\n")
 
+/** The line a pull request past `limits.largeDiffLines` opens with. */
+const largeDiffNote = (size: DiffSize) =>
+  `> [!NOTE]\n> This pull request is large: ${diffSizeText(size)}. It may be worth splitting.`
+
 /**
  * The pull request the host opens for issue `issue`: the reviewer's title on one
  * line, and its body with the weakened checks that survived, a closing line
- * for the issue and the factory's footer. The host lists the findings itself,
- * so no agent can leave them out. A title that isn't a conventional commit
- * is the host's to warn of: release tooling may read it.
+ * for the issue and the factory's footer. A `largeDiff` opens the body. The
+ * host lists the findings itself, so no agent can leave them out. A title
+ * that isn't a conventional commit is the host's to warn of: release tooling
+ * may read it.
  */
 export const finishPullRequest = (
   issue: number,
   draft: PullRequestDraft,
-  findings: readonly Finding[] = []
+  findings: readonly Finding[] = [],
+  largeDiff?: DiffSize
 ) => {
   const title = draft.title.trim().split("\n")[0] ?? ""
   let body = draft.body.trim()
+  if (largeDiff) body = `${largeDiffNote(largeDiff)}\n\n${body}`
   if (findings.length > 0) body += `\n\n${findingsSection(findings)}`
   if (!new RegExp(`\\b(Closes|Fixes|Resolves) #${issue}\\b`, "i").test(body)) {
     body += `\n\nCloses #${issue}`

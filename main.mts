@@ -23,7 +23,9 @@
 //              output, up to `limits.maxCheckFixes` times.
 //   Publish    A writer drafts the pull request body, with the `pr` skill if
 //              the config lists it, and the host pushes the branch and opens
-//              the pull request.
+//              the pull request. One past `limits.largeDiffLines` changed
+//              lines, lockfiles left out, opens by saying it may be worth
+//              splitting.
 //   CI         The host waits for the checks on the pushed commit. On a failure
 //              the implementer gets the failing log, up to `limits.maxCiFixes`
 //              times.
@@ -59,6 +61,7 @@
 import { parseArgs } from "node:util"
 import { openSandbox, startServices, stopServices } from "./environment.mts"
 import { baseCheck } from "./shared/base-check.mts"
+import { diffSizeText } from "./shared/diff-size.mts"
 import { type ResolvedFactory, capParallel } from "./shared/factory.mts"
 import {
   conflictingPullRequests,
@@ -434,6 +437,11 @@ export const runFactory = async (
             `  … #${number}: interrupted, still ${readyLabel}: ${outcome.reason}`
           )
           break
+      }
+      if (outcome.largeDiff) {
+        console.log(
+          `    #${number} is large, ${diffSizeText(outcome.largeDiff)}: it may be worth splitting.`
+        )
       }
     }
     if (outcomes.size === 0 && updates.size === 0 && reviewOutcomes.size === 0)

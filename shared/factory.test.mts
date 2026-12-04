@@ -48,6 +48,7 @@ describe("resolveFactory", () => {
       maxCiFixes: 2,
       maxCheckFixes: 2,
       addressIterations: 5,
+      largeDiffLines: 700,
       maxTurns: {},
       maxBudgetUsd: {},
     })
@@ -882,7 +883,7 @@ describe("the prompts' project text", () => {
     )
   })
   describe("lockfiles", () => {
-    const { prompts } = resolveFactory(
+    const { prompts, lockfiles } = resolveFactory(
       { toolchains: [npm(), pnpm(), uv()] },
       fakeHost({
         outputs: {
@@ -893,6 +894,14 @@ describe("the prompts' project text", () => {
         },
       })
     )
+
+    it("lists the toolchains' lockfiles from the repo's root", () => {
+      assert.deepEqual(lockfiles, [
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "uv.lock",
+      ])
+    })
 
     it("leaves the toolchains' lockfiles out of the reviewer's diff", () => {
       assert.equal(

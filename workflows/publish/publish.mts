@@ -10,6 +10,7 @@ import {
 } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
 import { type CheckResult, checkResultsText } from "../../shared/checks.mts"
+import type { DiffSize } from "../../shared/diff-size.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
 import { runWithExtraction } from "../../shared/run-with-extraction.mts"
@@ -63,6 +64,8 @@ export const writePullRequest = async (
  * Write, push and open the pull request; its URL. `onGitHub` is the commit the
  * branch was at on GitHub when the run started ("" for none). `findings` are
  * the weakened checks the fix attempts left, for the pull request to list.
+ * `largeDiff`, the branch's size when it's past `limits.largeDiffLines`,
+ * opens the pull request's body.
  */
 export const publish = async (
   factory: ResolvedFactory,
@@ -72,6 +75,7 @@ export const publish = async (
   results: readonly CheckResult[],
   onGitHub: string,
   findings: readonly Finding[],
+  largeDiff: DiffSize | undefined,
   signal: AbortSignal
 ) => {
   const label = `#${ticket.number}`
@@ -86,7 +90,8 @@ export const publish = async (
   const { title, body, titleIsConventional } = finishPullRequest(
     ticket.number,
     draft,
-    findings
+    findings,
+    largeDiff
   )
   if (!titleIsConventional) {
     console.warn(

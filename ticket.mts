@@ -4,6 +4,7 @@
 // whose CI passes, or with the ticket handed to a person.
 
 import { openSandbox, setUpSandbox } from "./environment.mts"
+import { type DiffSize, diffSizeText } from "./shared/diff-size.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
 import { SandboxSetupError } from "./shared/setup.mts"
 import { TicketFailure, isApiTrouble, stopRunFor } from "./shared/failures.mts"
@@ -20,6 +21,7 @@ import {
   commitWorkInProgress,
   discardWorktree,
   isAheadOfBase,
+  largeBranchDiff,
   remoteHead,
 } from "./shared/host.mts"
 import {
@@ -50,12 +52,33 @@ const keepWorkInProgress = (worktree: string, ticket: Ticket) => {
   }
 }
 
+/**
+ * The branch's size as it ships, if past `limits.largeDiffLines`. A flag, never
+ * a gate: a branch the host can't measure goes out unflagged.
+ */
+const measure = (factory: ResolvedFactory, ticket: Ticket) => {
+  try {
+    const size = largeBranchDiff(
+      factory.names.baseRef,
+      ticket.branch,
+      factory.lockfiles,
+      factory.limits.largeDiffLines
+    )
+    if (size)
+      console.warn(`  #${ticket.number} is large: ${diffSizeText(size)}.`)
+    return size
+  } catch (error) {
+    console.error(`  Couldn't measure ${ticket.branch}'s diff:`, error)
+    return undefined
+  }
+}
+
 const buildTicket = async (
   factory: ResolvedFactory,
   ticket: Ticket,
   slot: number,
   signal: AbortSignal,
-  progress: { pullRequest?: string }
+  progress: Progress
 ): Promise<string> => {
   discardWorktree(ticket.branch, ticket.number)
   // Where GitHub has the branch now, so no push overwrites what a person
@@ -87,6 +110,7 @@ const buildTicket = async (
       ticket,
       signal
     )
+    progress.largeDiff = measure(factory, ticket)
     const pullRequest = await publish(
       factory,
       box,
@@ -95,6 +119,7 @@ const buildTicket = async (
       results,
       onGitHub,
       findings,
+      progress.largeDiff,
       signal
     )
     progress.pullRequest = pullRequest
@@ -115,10 +140,16 @@ const buildTicket = async (
   }
 }
 
-export type Outcome =
+/** What a ticket's run has got to, for when it stops. */
+type Progress = { pullRequest?: string; largeDiff?: DiffSize }
+
+/** How a ticket ended. `largeDiff` is its branch's size, when past
+ *  `limits.largeDiffLines`, for the run's summary. */
+export type Outcome = (
   | { status: "ready"; pullRequest: string }
   | { status: "handed-off"; reason: string }
   | { status: "interrupted"; reason: string }
+) & { largeDiff?: DiffSize }
 
 /**
  * What a ticket that failed comes to. A failure every other ticket would hit
@@ -166,7 +197,7 @@ export const runTicket = async (
 ): Promise<Outcome> => {
   const deadline = AbortSignal.timeout(factory.timeouts.ticketMs)
   const signal = AbortSignal.any([stop.signal, deadline])
-  const progress: { pullRequest?: string } = {}
+  const progress: Progress = {}
   try {
     markInProgress(factory.names, ticket.number)
     const pullRequest = await buildTicket(
@@ -176,10 +207,13 @@ export const runTicket = async (
       signal,
       progress
     )
-    return { status: "ready", pullRequest }
+    return { status: "ready", pullRequest, largeDiff: progress.largeDiff }
   } catch (error) {
     console.error(`  ✗ #${ticket.number} (${ticket.branch}):`, error)
-    const outcome = ticketFailed(factory, error, stop, deadline)
+    const outcome = {
+      ...ticketFailed(factory, error, stop, deadline),
+      largeDiff: progress.largeDiff,
+    }
     if (outcome.status === "handed-off") {
       try {
         handToHuman(factory.names, ticket, outcome.reason, progress.pullRequest)
