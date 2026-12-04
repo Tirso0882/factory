@@ -132,6 +132,14 @@ export default defineFactory({ version: "^99.0.0", toolchains: [fromTheFuture()]
     const run = factory(tmpdir(), ["--version"])
     assert.equal(run.stdout.trim(), factoryVersion())
   })
+
+  it("lists replaying a review in its help", () => {
+    const run = factory(tmpdir(), ["--help"])
+    assert.match(
+      run.stdout,
+      /factory --review <ref> \[--issue <n>\] +only the reviewer, on a local branch/
+    )
+  })
 })
 
 describe("factory init", () => {
