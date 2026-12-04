@@ -94,3 +94,29 @@ describe("the tools an agent is denied", () => {
     ])
   })
 })
+
+describe("the model an agent's subagents run on", () => {
+  for (const role of [
+    "planner",
+    "implementer",
+    "reviewer",
+    "reviewAddresser",
+    "branchUpdater",
+    "prWriter",
+    "preflight",
+  ] as const) {
+    it(`runs the ${role}'s subagents on Sonnet by default`, () => {
+      const agent = agentFor(resolveFactory({}, fakeHost()), role)
+      assert.equal(agent.env["CLAUDE_CODE_SUBAGENT_MODEL"], "claude-sonnet-5-5")
+    })
+  }
+
+  it("runs them on the model the config sets", () => {
+    const factory = resolveFactory(
+      { models: { subagent: "claude-haiku-5-5" } },
+      fakeHost()
+    )
+    const agent = agentFor(factory, "implementer")
+    assert.equal(agent.env["CLAUDE_CODE_SUBAGENT_MODEL"], "claude-haiku-5-5")
+  })
+})
