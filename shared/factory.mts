@@ -13,6 +13,10 @@ export type Effort = "low" | "medium" | "high" | "xhigh" | "max"
 
 export type ModelChoice = { model: string; effort: Effort }
 
+/** Each role's model and effort, and the model every agent's subagents run
+ *  on. Claude Code takes no effort for subagents. */
+export type Models = Record<Role, ModelChoice> & { subagent: string }
+
 const ROLES = [
   "planner",
   "implementer",
@@ -173,9 +177,12 @@ export type FactoryConfig = {
    *  range such as `^0.1.0`. A CLI outside it stops before it does anything. */
   version?: string
   names?: Partial<Names>
-  /** Each role's model and effort. `prWriter` does nothing: the reviewer
-   *  writes the pull request, on its own model. */
-  models?: Partial<Record<Role, Partial<ModelChoice>>>
+  /** Each role's model and effort, and `subagent`, the model every agent's
+   *  subagents run on. `prWriter` does nothing: the reviewer writes the pull
+   *  request, on its own model. */
+  models?: Partial<Record<Role, Partial<ModelChoice>>> & {
+    subagent?: string
+  }
   limits?: Partial<Limits>
   timeouts?: Partial<Timeouts>
   retries?: Partial<Retries>
@@ -266,7 +273,7 @@ export type ResolvedPrompts = {
 /** Everything a run uses, defaults applied. */
 export type ResolvedFactory = {
   names: ResolvedNames
-  models: Record<Role, ModelChoice>
+  models: Models
   limits: Limits
   timeouts: Timeouts
   retries: Retries
@@ -450,8 +457,11 @@ const opus = (effort: Effort): ModelChoice => ({
   effort,
 })
 
-const DEFAULT_MODELS: Record<Role, ModelChoice> = {
-  planner: opus("high"),
+// Subagents do the mechanical part of a job, with the reviewer and CI behind
+// them. The planner reads the repo once a wave to predict conflicts.
+const DEFAULT_MODELS: Models = {
+  subagent: "claude-sonnet-5-5",
+  planner: { model: "claude-sonnet-5-5", effort: "high" },
   implementer: opus("medium"),
   reviewer: opus("high"),
   reviewAddresser: opus("high"),
@@ -832,7 +842,10 @@ export const resolveFactory = (
   // First: a config for another version may not mean what this one reads.
   checkVersion(config.version, host.factoryVersion)
   const names = { ...DEFAULT_NAMES, ...config.names }
-  const models = { ...DEFAULT_MODELS }
+  const models = {
+    ...DEFAULT_MODELS,
+    subagent: config.models?.subagent ?? DEFAULT_MODELS.subagent,
+  }
   for (const role of ROLES) {
     models[role] = { ...DEFAULT_MODELS[role], ...config.models?.[role] }
   }

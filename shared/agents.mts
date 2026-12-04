@@ -52,7 +52,8 @@ const ALSO_DENIED_TO: Readonly<Partial<Record<Role, readonly string[]>>> = {
 const capsReached = new WeakMap<AgentProvider, () => string | undefined>()
 
 /** The agent that plays `role`, with the model, effort and session caps the
- *  settings give it, denied the tools its role doesn't use. */
+ *  settings give it, its subagents on the settings' subagent model, denied
+ *  the tools its role doesn't use. */
 export const agentFor = (factory: ResolvedFactory, role: Role) => {
   const { model, effort } = factory.models[role]
   const caps = {
@@ -61,6 +62,7 @@ export const agentFor = (factory: ResolvedFactory, role: Role) => {
   }
   const provider = sandcastle.claudeCode(model, {
     effort,
+    env: { CLAUDE_CODE_SUBAGENT_MODEL: factory.models.subagent },
     ...(caps.maxTurns === undefined ? {} : { maxTurns: caps.maxTurns }),
     ...(caps.maxBudgetUsd === undefined
       ? {}
