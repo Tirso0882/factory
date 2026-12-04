@@ -15,6 +15,7 @@ import type {
 import { failAtCap } from "./agents.mts"
 import type { Retries } from "./factory.mts"
 import { TicketFailure, withRetry } from "./failures.mts"
+import { runResuming } from "./resume.mts"
 
 export type Answer<T> =
   | { ok: true; value: T }
@@ -101,15 +102,13 @@ const MAX_ANSWER_RETRIES = 2
  * to resume.
  */
 export const runWithExtraction = async <T,>(
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   options: RunWithExtractionOptions<T>
 ): Promise<SandboxRunResult & { output: T; session: string | undefined }> => {
   const { role, output, extractionPrompt, retries, ...workOptions } = options
   const name = workOptions.name ?? role
   const signal = workOptions.signal ?? new AbortController().signal
-  const work = await withRetry(name, retries, signal, () =>
-    failAtCap(workOptions.agent, () => box.run(workOptions))
-  )
+  const work = await runResuming(box, workOptions, name, retries, signal)
 
   let session = work.iterations.at(-1)?.sessionId
   let prompt = extractionPrompt

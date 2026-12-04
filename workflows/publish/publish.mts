@@ -25,7 +25,7 @@ import type { Finding } from "../../shared/weakened-checks.mts"
  */
 export const writePullRequest = async (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   ticket: Ticket,
   reviewerSession: string,
   results: readonly CheckResult[],
@@ -69,7 +69,7 @@ export const writePullRequest = async (
  */
 export const publish = async (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   ticket: Ticket,
   reviewerSession: string,
   results: readonly CheckResult[],

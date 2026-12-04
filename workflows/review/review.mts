@@ -16,7 +16,7 @@ import { type Ticket, ticketArgs } from "../../shared/tickets.mts"
  */
 export const review = async (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   ticket: Ticket,
   signal: AbortSignal
 ) => {

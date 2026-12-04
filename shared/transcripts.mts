@@ -4,7 +4,8 @@
 // normally. A run that is aborted, times out or throws leaves none, and the
 // sandbox's private home goes with the sandbox. So before a failed ticket's
 // sandbox closes, each session that never sent its `result` line is copied
-// from that home into the logs.
+// from that home into the logs. A session the host resumes after API trouble
+// is read from the same place.
 
 import { mkdirSync, writeFileSync } from "node:fs"
 import { basename, dirname } from "node:path"
@@ -24,6 +25,21 @@ const output = async (box: Pick<Sandbox, "exec">, command: string) => {
   const ran = await box.exec(command)
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim())
   return ran.stdout
+}
+
+/** Session `id`'s own transcript in `box`, for the host to resume it. */
+export const readTranscript = async (
+  box: Pick<Sandbox, "exec">,
+  id: string
+) => {
+  // `find` fails when the agent never wrote a session: then there's none.
+  const file = (await box.exec(listTranscripts(id))).stdout
+    .split("\n")
+    .find((line) => basename(line) === `${id}.jsonl`)
+  if (file === undefined) {
+    throw new Error(`There's no transcript for it in the sandbox's home.`)
+  }
+  return output(box, `cat ${shellQuote(file)}`)
 }
 
 /** Copy session `id`'s transcript and its subagents' out of `box`. */

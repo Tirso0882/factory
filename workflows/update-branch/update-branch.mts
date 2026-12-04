@@ -95,7 +95,7 @@ const hasConflictMarkers = (worktree: string, files: readonly string[]) => {
 
 const resolveConflicts = async (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   pr: FactoryPullRequest,
   issue: { number: number; text: string },
   conflicts: readonly string[],

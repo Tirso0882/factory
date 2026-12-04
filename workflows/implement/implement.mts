@@ -23,7 +23,7 @@ export const NO_FAILURE = "None: this is the first attempt."
 
 export const implement = async (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   ticket: Ticket,
   failure: string,
   maxIterations: number,
@@ -115,7 +115,7 @@ export const untilSandboxChecksPass = async (
  */
 export const untilCiPasses = async (
   factory: ResolvedFactory,
-  box: Pick<Sandbox, "run">,
+  box: Pick<Sandbox, "run" | "exec">,
   ticket: Ticket,
   signal: AbortSignal
 ) => {
