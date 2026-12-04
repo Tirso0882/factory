@@ -19,10 +19,13 @@ export interface SessionUsage {
   readonly rateLimit?: RateLimit
 }
 
-/** A `rate_limit_event`'s `rate_limit_info`, as Claude Code sends it. */
+/** A `rate_limit_event`'s `rate_limit_info`, for its window nearest the
+ *  limit. */
 export interface RateLimit {
   readonly status: string
+  /** The fraction of the window's limit used, from 0 to 1. */
   readonly utilization?: number
+  /** When the window resets, in seconds since the epoch. */
   readonly resetsAt?: number
 }
 
@@ -35,6 +38,33 @@ const asObject = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null
     ? (value as Record<string, unknown>)
     : undefined
+
+const numberOr = (value: unknown) =>
+  typeof value === "number" ? value : undefined
+
+/**
+ * The utilization and reset time of the window nearest its limit. Claude
+ * Code nests them per window (five hours, seven days) under
+ * `unifiedWindows`, and any window that fills stops the agents; the Agent SDK
+ * documents them on `rate_limit_info` itself, which this reads otherwise.
+ */
+const nearestWindow = (info: Record<string, unknown>) => {
+  let nearest = {
+    utilization: numberOr(info.utilization),
+    resetsAt: numberOr(info.resetsAt),
+  }
+  for (const value of Object.values(asObject(info.unifiedWindows) ?? {})) {
+    const window = asObject(value)
+    const utilization = numberOr(window?.utilization)
+    if (
+      utilization !== undefined &&
+      utilization > (nearest.utilization ?? -Infinity)
+    ) {
+      nearest = { utilization, resetsAt: numberOr(window?.resetsAt) }
+    }
+  }
+  return nearest
+}
 
 /** The usage facts in one stream-json line, if it has any. */
 const parseLine = (line: string): StreamFact | undefined => {
@@ -65,28 +95,31 @@ const parseLine = (line: string): StreamFact | undefined => {
   }
   const info = asObject(obj?.rate_limit_info)
   if (obj?.type === "rate_limit_event" && typeof info?.status === "string") {
+    const { utilization, resetsAt } = nearestWindow(info)
     return {
       type: "rate-limit",
       rateLimit: {
         status: info.status,
-        ...(typeof info.utilization === "number"
-          ? { utilization: info.utilization }
-          : {}),
-        ...(typeof info.resetsAt === "number"
-          ? { resetsAt: info.resetsAt }
-          : {}),
+        ...(utilization === undefined ? {} : { utilization }),
+        ...(resetsAt === undefined ? {} : { resetsAt }),
       },
     }
   }
   return undefined
 }
 
-// Neither unit is documented, so the values go out as Claude Code sent them.
+/** `resetsAt`, seconds since the epoch, as a time in UTC. */
+export const resetsText = (resetsAt: number) => {
+  const iso = new Date(resetsAt * 1000).toISOString()
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
+}
+
+// Utilization is a fraction of the window's limit, as Claude Code sent it.
 const rateLimitText = ({ status, utilization, resetsAt }: RateLimit) =>
   [
     `rate limit ${status}`,
     ...(utilization === undefined ? [] : [`utilization ${utilization}`]),
-    ...(resetsAt === undefined ? [] : [`resets at ${resetsAt}`]),
+    ...(resetsAt === undefined ? [] : [`resets at ${resetsText(resetsAt)}`]),
   ].join(", ")
 
 const plural = (count: number, word: string) =>
@@ -171,6 +204,8 @@ export const createUsage = (log: (line: string) => void = console.log) => {
       }
     },
     sessions: (): readonly SessionUsage[] => all,
+    /** The last rate limit event any session saw. */
+    lastRateLimit: () => lastRateLimit,
     /** The run summary's usage lines: none when no session ran. */
     summary: () => {
       if (all.length === 0) return []
