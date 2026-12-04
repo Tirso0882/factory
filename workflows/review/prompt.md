@@ -52,7 +52,7 @@ Also check for correctness and safety:
 - Unsafe casts, `any`, `# type: ignore`, unchecked input at a boundary.
 - Secrets in code, logs or test fixtures that look real; injection; personal data in logs.
 
-Keep the behaviour exactly as the spec wants it. Simplify where it's clearer, but don't rewrite working code to taste.
+Keep the behaviour exactly as the spec wants it, and keep your fixes to the spec, the standards, correctness and safety. Leave to the project's lint and format checks what they check, such as style and formatting.
 
 # FIX AND CHECK
 
