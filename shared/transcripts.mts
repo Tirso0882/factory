@@ -27,19 +27,29 @@ const output = async (box: Pick<Sandbox, "exec">, command: string) => {
   return ran.stdout
 }
 
+/**
+ * The files of session `id` in `box`: its own transcript, and with it its
+ * subagents'. An error when it has no transcript.
+ */
+const findTranscripts = async (box: Pick<Sandbox, "exec">, id: string) => {
+  // `find` fails when the agent never wrote a session: then there's none.
+  const found = (await box.exec(listTranscripts(id))).stdout
+    .split("\n")
+    .filter((line) => line !== "")
+  const own = found.find((file) => basename(file) === `${id}.jsonl`)
+  if (own === undefined) {
+    throw new Error(`There's no transcript for it in the sandbox's home.`)
+  }
+  return { own, all: found }
+}
+
 /** Session `id`'s own transcript in `box`, for the host to resume it. */
 export const readTranscript = async (
   box: Pick<Sandbox, "exec">,
   id: string
 ) => {
-  // `find` fails when the agent never wrote a session: then there's none.
-  const file = (await box.exec(listTranscripts(id))).stdout
-    .split("\n")
-    .find((line) => basename(line) === `${id}.jsonl`)
-  if (file === undefined) {
-    throw new Error(`There's no transcript for it in the sandbox's home.`)
-  }
-  return output(box, `cat ${shellQuote(file)}`)
+  const { own } = await findTranscripts(box, id)
+  return output(box, `cat ${shellQuote(own)}`)
 }
 
 /** Copy session `id`'s transcript and its subagents' out of `box`. */
@@ -49,13 +59,8 @@ const keepSession = async (
   logDir: string,
   branch: string
 ) => {
-  const found = (await output(box, listTranscripts(id)))
-    .split("\n")
-    .filter((line) => line !== "")
-  if (!found.some((file) => basename(file) === `${id}.jsonl`)) {
-    throw new Error(`There's no transcript for it in the sandbox's home.`)
-  }
-  for (const file of found) {
+  const { all } = await findTranscripts(box, id)
+  for (const file of all) {
     const name = basename(file, ".jsonl")
     const path = transcriptFile(
       logDir,
