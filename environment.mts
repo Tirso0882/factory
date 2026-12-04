@@ -27,7 +27,7 @@ import {
   seatbelt,
 } from "@ai-hero/sandcastle/sandboxes/seatbelt"
 import { deferClose } from "./shared/deferred-close.mts"
-import type { ResolvedFactory } from "./shared/factory.mts"
+import { type ResolvedFactory, sandboxEnv } from "./shared/factory.mts"
 import {
   type NativeSandbox,
   chooseNativeSandbox,
@@ -86,7 +86,7 @@ const PROVIDERS = {
 export const sandbox = (factory: ResolvedFactory, slot = 0) => {
   const options: SandboxOptions = {
     mounts: factory.sandbox.mounts,
-    env: { ...factory.sandbox.env(slot), ...factory.agentEnv.values },
+    env: sandboxEnv(factory, slot),
   }
   return PROVIDERS[hostSandbox()](options)
 }
