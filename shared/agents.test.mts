@@ -38,3 +38,59 @@ describe("agentFor", () => {
     assert.doesNotMatch(command, /--max-turns|--max-budget-usd/)
   })
 })
+
+// The tools Claude Code's `--settings` denies the agent.
+const deniedTools = (agent: ReturnType<typeof agentFor>) => {
+  const match = / '--settings' '(\{.*\})'/.exec(printCommand(agent))
+  assert.ok(match, "the command passes no --settings")
+  const settings: unknown = JSON.parse(match[1]!.replaceAll(`'\\''`, "'"))
+  return (settings as { permissions: { deny: string[] } }).permissions.deny
+}
+
+describe("the tools an agent is denied", () => {
+  const factory = resolveFactory({}, fakeHost())
+
+  it("denies the planner the web, notebooks and editing files", () => {
+    assert.deepEqual(deniedTools(agentFor(factory, "planner")), [
+      "WebFetch",
+      "WebSearch",
+      "NotebookEdit",
+      "Edit",
+      "Write",
+    ])
+  })
+
+  for (const role of [
+    "implementer",
+    "reviewer",
+    "reviewAddresser",
+    "branchUpdater",
+    "prWriter",
+    "preflight",
+  ] as const) {
+    it(`denies the ${role} the web and notebooks`, () => {
+      assert.deepEqual(deniedTools(agentFor(factory, role)), [
+        "WebFetch",
+        "WebSearch",
+        "NotebookEdit",
+      ])
+    })
+  }
+
+  it("denies them whatever the config sets for the role", () => {
+    const configured = resolveFactory(
+      {
+        models: { planner: { model: "claude-sonnet-5-5", effort: "low" } },
+        limits: { maxTurns: { planner: 10 }, maxBudgetUsd: { planner: 1 } },
+      },
+      fakeHost()
+    )
+    assert.deepEqual(deniedTools(agentFor(configured, "planner")), [
+      "WebFetch",
+      "WebSearch",
+      "NotebookEdit",
+      "Edit",
+      "Write",
+    ])
+  })
+})
