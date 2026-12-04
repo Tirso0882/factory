@@ -3,6 +3,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises"
 import type { Retries } from "./factory.mts"
+import { resetsText } from "./usage.mts"
 
 /** A ticket the factory can't finish, for a reason a person should read. */
 export class TicketFailure extends Error {}
@@ -45,11 +46,7 @@ const limitResets = (error: unknown) => {
   if (worded) return worded
   // Older Claude Code: "Claude usage limit reached|<epoch seconds>".
   const epoch = /usage limit reached\|(\d{10})\b/i.exec(start)?.[1]
-  return epoch === undefined
-    ? undefined
-    : new Date(Number(epoch) * 1000)
-        .toISOString()
-        .replace(/T(\d\d:\d\d).*/, " $1 UTC")
+  return epoch === undefined ? undefined : resetsText(Number(epoch))
 }
 
 /**
