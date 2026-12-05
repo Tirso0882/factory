@@ -147,15 +147,17 @@ describe("the reviewer's pull request", () => {
     const pr = finishPullRequest(
       42,
       { title: "fix(backend): x", body: "It fixes it." },
-      [
-        {
-          file: "src/a.ts",
-          line: 3,
-          text: "// @ts-ignore",
-          problem: "a @ts-ignore with no comment saying why",
-        },
-        { file: "src/cart.test.ts", problem: "a deleted test file" },
-      ]
+      {
+        findings: [
+          {
+            file: "src/a.ts",
+            line: 3,
+            text: "// @ts-ignore",
+            problem: "a @ts-ignore with no comment saying why",
+          },
+          { file: "src/cart.test.ts", problem: "a deleted test file" },
+        ],
+      }
     )
 
     assert.equal(
@@ -185,7 +187,7 @@ describe("the reviewer's pull request", () => {
         title: "fix(backend): x",
         body: "It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.\n\nCloses #42",
       },
-      [IGNORE]
+      { findings: [IGNORE] }
     )
 
     assert.equal(
@@ -224,8 +226,7 @@ describe("the reviewer's pull request", () => {
     const pr = finishPullRequest(
       42,
       { title: "fix(backend): x", body: "It fixes it." },
-      [],
-      { lines: 950, files: 14 }
+      { largeDiff: { lines: 950, files: 14 } }
     )
 
     assert.equal(
@@ -237,6 +238,68 @@ describe("the reviewer's pull request", () => {
         FOOTER,
       ].join("\n\n")
     )
+  })
+
+  it("doesn't list a check the host's run passed as not verified, whatever the reviewer says", () => {
+    const pr = finishPullRequest(
+      42,
+      {
+        title: "fix(backend): x",
+        body: [
+          "It fixes it.",
+          "## Not verified",
+          "- [ ] The root `pnpm test` fails in the sandbox: run `pnpm test` at the root.\n- [ ] Checked by hand in the running app: open the cart.",
+          "Closes #42",
+        ].join("\n\n"),
+      },
+      {
+        checks: [{ name: "test", command: "pnpm test" }],
+        results: [{ name: "test", exitCode: 0, output: "# fail 0" }],
+      }
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## Not verified",
+        "- [ ] Checked by hand in the running app: open the cart.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("names a passed check by its name too, and drops a Not verified section it empties", () => {
+    const pr = finishPullRequest(
+      42,
+      {
+        title: "fix(backend): x",
+        body: "It fixes it.\n\n## Not verified\n\n- [ ] The `typecheck` check failed for the reviewer.\n  It hit a sandbox problem.\n\nCloses #42",
+      },
+      {
+        checks: [{ name: "typecheck", command: "npm run typecheck" }],
+        results: [{ name: "typecheck", exitCode: 0, output: "" }],
+      }
+    )
+
+    assert.equal(pr.body, ["It fixes it.", "Closes #42", FOOTER].join("\n\n"))
+  })
+
+  it("keeps a check the host's run failed under Not verified", () => {
+    const body =
+      "It fixes it.\n\n## Not verified\n\n- [ ] `npm test` fails: run it against the real database.\n\nCloses #42"
+
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body },
+      {
+        checks: [{ name: "test", command: "npm test" }],
+        results: [{ name: "test", exitCode: 1, output: "# fail 1" }],
+      }
+    )
+
+    assert.equal(pr.body, `${body}\n\n${FOOTER}`)
   })
 
   it("takes the title's first line", () => {
@@ -274,7 +337,7 @@ describe("listing the weakened checks on an open pull request", () => {
         title: "fix(backend): x",
         body: "It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.",
       },
-      [IGNORE]
+      { findings: [IGNORE] }
     )
 
     assert.equal(
@@ -314,7 +377,7 @@ describe("listing the weakened checks on an open pull request", () => {
     const { body } = finishPullRequest(
       42,
       { title: "fix(backend): x", body: "It fixes it." },
-      [IGNORE]
+      { findings: [IGNORE] }
     )
 
     assert.equal(

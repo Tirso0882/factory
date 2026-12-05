@@ -3,7 +3,9 @@
 
 import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
+import type { CheckResult } from "./checks.mts"
 import { type DiffSize, diffSizeText } from "./diff-size.mts"
+import type { Check } from "./factory.mts"
 import { type Finding, findingList } from "./weakened-checks.mts"
 
 const MAX_REASON_CHARS = 1500
@@ -92,6 +94,10 @@ const CONVENTIONAL_TITLE =
 const FOOTER =
   "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
 
+/** A line that closes issue `issue`, as GitHub reads one. */
+const closingLine = (issue: number) =>
+  new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+
 const PERSON_HEADING = "## For a person to look at"
 const FINDINGS_INTRO =
   "The branch weakens these checks, and the fix attempts left them:"
@@ -108,7 +114,7 @@ const withPersonSection = (
   issue: number,
   findings: readonly Finding[]
 ) => {
-  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  const closing = closingLine(issue)
   const notes: string[] = []
   const rest: string[] = []
   // Where we are: outside the section, in the writer's notes, or in the
@@ -172,20 +178,98 @@ const largeDiffNote = (size: DiffSize) =>
   `> [!NOTE]\n> This pull request is large: ${diffSizeText(size)}. It may be worth splitting.`
 
 /**
- * The pull request the host opens for issue `issue`: the reviewer's title on one
- * line, and its body with the weakened checks that survived, a closing line
- * for the issue and the factory's footer. A `largeDiff` opens the body. A title
- * that isn't a conventional commit is the host's to warn of: release tooling
- * may read it.
+ * Whether a "Not verified" item names `check`: by its command, or by its name
+ * in code or as "the name check". A bare name such as "test" is too common a
+ * word to count.
+ */
+const namesCheck = (item: string, { name, command }: Check) => {
+  const text = item.toLowerCase()
+  const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return (
+    text.includes(command.toLowerCase()) ||
+    new RegExp(`\`${escaped}\`|\\b${escaped} checks?\\b`).test(text)
+  )
+}
+
+/**
+ * `body` without the "Not verified" items that name a check in `passed`: the
+ * host ran it on the branch as it ships, so an agent's word that it failed
+ * doesn't stand. A section left with no items goes too.
+ */
+const withoutPassedChecks = (
+  body: string,
+  issue: number,
+  passed: readonly Check[]
+) => {
+  if (passed.length === 0) return body
+  const closing = closingLine(issue)
+  const out: string[] = []
+  // The section's lines, held until we know whether any item is left.
+  let section: string[] | undefined
+  let kept = 0
+  let dropping = false
+  const close = () => {
+    if (section && kept > 0) out.push(...section)
+    section = undefined
+  }
+  for (const line of body.split("\n")) {
+    if (/^#{2,3}\s+Not verified\s*$/i.test(line)) {
+      close()
+      section = [line]
+      kept = 0
+      continue
+    }
+    if (section && (/^#{1,2}\s|^---\s*$/.test(line) || closing.test(line))) {
+      close()
+    }
+    if (!section) {
+      out.push(line)
+      continue
+    }
+    if (/^[-*]\s/.test(line)) {
+      dropping = passed.some((check) => namesCheck(line, check))
+      if (!dropping) kept++
+    } else if (line.trim() === "") {
+      dropping = false
+    }
+    // An item's indented lines go with it.
+    if (!dropping) section.push(line)
+  }
+  close()
+  return out
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
+/**
+ * The pull request the host opens for issue `issue`: the reviewer's title on
+ * one line, and its body with the weakened checks that survived (`findings`),
+ * a closing line for the issue and the factory's footer. A `largeDiff` opens
+ * the body. "Not verified" leaves out the `checks` that passed in `results`,
+ * the host's run of them. A title that isn't a conventional commit is the
+ * host's to warn of: release tooling may read it.
  */
 export const finishPullRequest = (
   issue: number,
   draft: PullRequestDraft,
-  findings: readonly Finding[] = [],
-  largeDiff?: DiffSize
+  {
+    findings = [],
+    largeDiff,
+    checks = [],
+    results = [],
+  }: {
+    findings?: readonly Finding[]
+    largeDiff?: DiffSize | undefined
+    checks?: readonly Check[]
+    results?: readonly CheckResult[]
+  } = {}
 ) => {
   const title = draft.title.trim().split("\n")[0] ?? ""
-  let body = draft.body.trim()
+  const passed = checks.filter(({ name }) =>
+    results.some((result) => result.name === name && result.exitCode === 0)
+  )
+  let body = withoutPassedChecks(draft.body.trim(), issue, passed)
   if (largeDiff) body = `${largeDiffNote(largeDiff)}\n\n${body}`
   if (!new RegExp(`\\b(Closes|Fixes|Resolves) #${issue}\\b`, "i").test(body)) {
     body += `\n\nCloses #${issue}`
