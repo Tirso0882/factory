@@ -110,9 +110,13 @@ jobs:
       # in shared/factory.mts (SECURITY_STEPS) name; change them together.
       - name: Set up the host
         run: |
-          mkdir -p ~/.config/factory ~/.claude/skills/pr ~/.ssh ~/.config/gh
+          mkdir -p ~/.config/factory ~/.ssh ~/.config/gh
           echo "# factory check runs no agent, so no token" > ~/.config/factory/.env
-          printf -- '---\nname: pr\ndescription: A stub for factory check.\n---\n' > ~/.claude/skills/pr/SKILL.md
+          # A stub for each skill in .factory/factory.config.mts.
+          for skill in pr tdd code-review; do
+            mkdir -p ~/.claude/skills/$skill
+            printf -- '---\nname: %s\ndescription: A stub for factory check.\n---\n' "$skill" > ~/.claude/skills/$skill/SKILL.md
+          done
           echo decoy > ~/.claude/CLAUDE.md
           echo decoy > ~/.ssh/id_decoy
           echo decoy > ~/.config/gh/hosts.yml
