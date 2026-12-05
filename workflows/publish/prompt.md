@@ -45,6 +45,7 @@ Closes #{{ISSUE_NUMBER}}
 ```
 
 - Take the **Not verified** list from the `Not verified:` lines in the commit bodies and from your report. Leave the section out only if every criterion was verified.
+- A check that passed in `<check-results>` is verified, whatever your report or a commit says: the host ran it on the branch as it ships. Don't list it under **Not verified**. When they disagree, quote the result and say so in one line. The host drops any such item you leave in.
 - Use the repo's domain language: the glossary `AGENTS.md` or `CLAUDE.md` points to, if there is one.
 - Keep it short. The maintainer reads the diff too.
 

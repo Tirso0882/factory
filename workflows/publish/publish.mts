@@ -90,8 +90,7 @@ export const publish = async (
   const { title, body, titleIsConventional } = finishPullRequest(
     ticket.number,
     draft,
-    findings,
-    largeDiff
+    { findings, largeDiff, checks: factory.checks, results }
   )
   if (!titleIsConventional) {
     console.warn(
