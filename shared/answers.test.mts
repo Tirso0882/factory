@@ -239,6 +239,80 @@ describe("the reviewer's pull request", () => {
     )
   })
 
+  describe("with the checks the host's run passed", () => {
+    const TEST = { name: "test", command: "pnpm test" }
+    const LINT = { name: "lint", command: "pnpm lint" }
+    const notVerified = (...items: string[]) =>
+      finishPullRequest(
+        42,
+        {
+          title: "fix(backend): x",
+          body: [
+            "It fixes it.",
+            `## Not verified\n\n${items.join("\n")}`,
+            "Closes #42",
+          ].join("\n\n"),
+        },
+        [],
+        undefined,
+        [TEST, LINT]
+      ).body
+
+    it("drops a Not verified item that names a passed check's command, whatever the reviewer's report said", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The root `pnpm test` fails in the sandbox: run it locally.",
+          "- [ ] Checked by hand in the running app."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\n- [ ] Checked by hand in the running app.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("drops an item that names a passed check by its name", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The `lint` check, which the reviewer couldn't run.",
+          "- [ ] The lint check passes.",
+          "- [ ] The deploy works."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\n- [ ] The deploy works.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("drops the section when it named only passed checks", () => {
+      assert.equal(
+        notVerified("- [ ] The root `pnpm test`.\n  It timed out."),
+        ["It fixes it.", "Closes #42", FOOTER].join("\n\n")
+      )
+    })
+
+    it("keeps an item that only mentions a word in a check's name, or a longer command", () => {
+      const items = [
+        "- [ ] A test in the running app.",
+        "- [ ] `pnpm test:e2e` in a browser.",
+      ]
+      assert.equal(
+        notVerified(...items),
+        [
+          "It fixes it.",
+          `## Not verified\n\n${items.join("\n")}`,
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+  })
+
   it("takes the title's first line", () => {
     const pr = finishPullRequest(42, {
       title: "  feat(agent): x\nmore",
