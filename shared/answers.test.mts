@@ -302,6 +302,50 @@ describe("the reviewer's pull request", () => {
     assert.equal(pr.body, `${body}\n\n${FOOTER}`)
   })
 
+  it("keeps Not verified items that only look like a passed check", () => {
+    const body = [
+      "It fixes it.",
+      "## Not verified",
+      "1. Run `pnpm test:e2e`: it needs a browser.\n2. The e2e test checks login against the real IdP.\n3. Add a `test` fixture by hand.\n\nThe cart needs a look in Safari.",
+      "### Notes",
+      "- `npm test` alone isn't enough here.",
+      "Closes #42",
+    ].join("\n\n")
+
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body },
+      {
+        checks: [
+          { name: "test", command: "pnpm test" },
+          { name: "unit", command: "npm test" },
+        ],
+        results: [
+          { name: "test", exitCode: 0, output: "" },
+          { name: "unit", exitCode: 0, output: "" },
+        ],
+      }
+    )
+
+    assert.equal(pr.body, `${body}\n\n${FOOTER}`)
+  })
+
+  it("reads a Not verified heading written in bold, with a colon", () => {
+    const pr = finishPullRequest(
+      42,
+      {
+        title: "fix(backend): x",
+        body: "It fixes it.\n\n**Not verified:**\n\n- The root `pnpm test` fails.\n\nCloses #42",
+      },
+      {
+        checks: [{ name: "test", command: "pnpm test" }],
+        results: [{ name: "test", exitCode: 0, output: "" }],
+      }
+    )
+
+    assert.equal(pr.body, ["It fixes it.", "Closes #42", FOOTER].join("\n\n"))
+  })
+
   it("takes the title's first line", () => {
     const pr = finishPullRequest(42, {
       title: "  feat(agent): x\nmore",

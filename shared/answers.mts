@@ -94,9 +94,11 @@ const CONVENTIONAL_TITLE =
 const FOOTER =
   "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
 
+const CLOSING_KEYWORDS = "Closes|Fixes|Resolves"
+
 /** A line that closes issue `issue`, as GitHub reads one. */
 const closingLine = (issue: number) =>
-  new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  new RegExp(`^\\s*(?:${CLOSING_KEYWORDS}) #${issue}\\b`, "i")
 
 const PERSON_HEADING = "## For a person to look at"
 const FINDINGS_INTRO =
@@ -177,24 +179,34 @@ export const listFindings = (
 const largeDiffNote = (size: DiffSize) =>
   `> [!NOTE]\n> This pull request is large: ${diffSizeText(size)}. It may be worth splitting.`
 
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
 /**
- * Whether a "Not verified" item names `check`: by its command, or by its name
- * in code or as "the name check". A bare name such as "test" is too common a
- * word to count.
+ * Whether a "Not verified" item names `check`: by its whole command, not
+ * `pnpm test` for `npm test` or `pnpm test:e2e` for `pnpm test`, or by its
+ * name as "the name check" or "`name` check". A bare name such as "test" is
+ * too common a word to count.
  */
 const namesCheck = (item: string, { name, command }: Check) => {
-  const text = item.toLowerCase()
-  const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  return (
-    text.includes(command.toLowerCase()) ||
-    new RegExp(`\`${escaped}\`|\\b${escaped} checks?\\b`).test(text)
-  )
+  const cmd = escapeRegExp(command)
+  const n = escapeRegExp(name)
+  return new RegExp(
+    `(?<![\\w:./-])${cmd}(?![\\w:-])|\\bthe \`?${n}\`? checks?\\b|\`${n}\` checks?\\b`,
+    "i"
+  ).test(item)
 }
+
+const NOT_VERIFIED_HEADING =
+  /^(?:#{2,3}\s+Not verified:?|\*\*Not verified:?\*\*:?)\s*$/i
+
+/** An item of a Markdown list: bulleted or numbered. */
+const LIST_ITEM = /^ {0,3}(?:[-*+]|\d+[.)])\s/
 
 /**
  * `body` without the "Not verified" items that name a check in `passed`: the
  * host ran it on the branch as it ships, so an agent's word that it failed
- * doesn't stand. A section left with no items goes too.
+ * doesn't stand. A section left with nothing in it goes too.
  */
 const withoutPassedChecks = (
   body: string,
@@ -204,38 +216,37 @@ const withoutPassedChecks = (
   if (passed.length === 0) return body
   const closing = closingLine(issue)
   const out: string[] = []
-  // The section's lines, held until we know whether any item is left.
+  // The section's lines, held until we know whether anything is left.
   let section: string[] | undefined
-  let kept = 0
   let dropping = false
-  const close = () => {
-    if (section && kept > 0) out.push(...section)
+  const flushSection = () => {
+    if (section?.slice(1).some((line) => line.trim() !== "")) {
+      out.push(...section)
+    }
     section = undefined
   }
   for (const line of body.split("\n")) {
-    if (/^#{2,3}\s+Not verified\s*$/i.test(line)) {
-      close()
+    if (NOT_VERIFIED_HEADING.test(line)) {
+      flushSection()
       section = [line]
-      kept = 0
       continue
     }
-    if (section && (/^#{1,2}\s|^---\s*$/.test(line) || closing.test(line))) {
-      close()
+    if (section && (/^#{1,6}\s|^---\s*$/.test(line) || closing.test(line))) {
+      flushSection()
     }
     if (!section) {
       out.push(line)
       continue
     }
-    if (/^[-*]\s/.test(line)) {
+    if (LIST_ITEM.test(line)) {
       dropping = passed.some((check) => namesCheck(line, check))
-      if (!dropping) kept++
     } else if (line.trim() === "") {
       dropping = false
     }
     // An item's indented lines go with it.
     if (!dropping) section.push(line)
   }
-  close()
+  flushSection()
   return out
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -271,7 +282,7 @@ export const finishPullRequest = (
   )
   let body = withoutPassedChecks(draft.body.trim(), issue, passed)
   if (largeDiff) body = `${largeDiffNote(largeDiff)}\n\n${body}`
-  if (!new RegExp(`\\b(Closes|Fixes|Resolves) #${issue}\\b`, "i").test(body)) {
+  if (!new RegExp(`\\b(?:${CLOSING_KEYWORDS}) #${issue}\\b`, "i").test(body)) {
     body += `\n\nCloses #${issue}`
   }
   return {
