@@ -10,6 +10,7 @@ import {
   listFindings,
   noteCiPassed,
 } from "./answers.mts"
+import { passedChecks } from "./checks.mts"
 import { readAnswer } from "./run-with-extraction.mts"
 
 const tagged = (tag: string, value: unknown) =>
@@ -238,6 +239,211 @@ describe("the reviewer's pull request", () => {
         FOOTER,
       ].join("\n\n")
     )
+  })
+
+  describe("with the checks the host's run passed", () => {
+    const TEST = { name: "test", command: "pnpm test" }
+    const LINT = { name: "lint", command: "pnpm lint" }
+    const notVerified = (...items: string[]) =>
+      finishPullRequest(
+        42,
+        {
+          title: "fix(backend): x",
+          body: [
+            "It fixes it.",
+            `## Not verified\n\n${items.join("\n")}`,
+            "Closes #42",
+          ].join("\n\n"),
+        },
+        [],
+        undefined,
+        [TEST, LINT]
+      ).body
+
+    it("drops a Not verified item that names a passed check's command, whatever the reviewer's report said", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The root `pnpm test` fails in the sandbox: run it locally.",
+          "- [ ] Checked by hand in the running app."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\n- [ ] Checked by hand in the running app.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps a check the host's run failed, and drops the root pnpm test its run passed", () => {
+      const pr = finishPullRequest(
+        42,
+        {
+          title: "fix(backend): x",
+          body: [
+            "It fixes it.",
+            "## Not verified\n\n- [ ] The root `pnpm test` fails in the sandbox.\n- [ ] `pnpm lint` fails.",
+            "Closes #42",
+          ].join("\n\n"),
+        },
+        [],
+        undefined,
+        passedChecks(
+          [TEST, LINT],
+          [
+            { name: "test", exitCode: 0, output: "# pass 12" },
+            { name: "lint", exitCode: 1, output: "1 problem" },
+          ]
+        )
+      )
+
+      assert.equal(
+        pr.body,
+        [
+          "It fixes it.",
+          "## Not verified\n\n- [ ] `pnpm lint` fails.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("drops an item that names a passed check by its name", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The `lint` check, which the reviewer couldn't run.",
+          "- [ ] The lint check passes.",
+          "- [ ] The deploy works."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\n- [ ] The deploy works.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps an item that has a check's name in backticks but doesn't call it the check", () => {
+      const items = [
+        "- [ ] Add a `test` fixture by hand.",
+        "- [ ] The `lint` rules for the new folder.",
+      ]
+      assert.equal(
+        notVerified(...items),
+        [
+          "It fixes it.",
+          `## Not verified\n\n${items.join("\n")}`,
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("drops the section when it named only passed checks", () => {
+      assert.equal(
+        notVerified("- [ ] The root `pnpm test`.\n  It timed out."),
+        ["It fixes it.", "Closes #42", FOOTER].join("\n\n")
+      )
+    })
+
+    it("ends a ### Not verified section at the next heading", () => {
+      const pr = finishPullRequest(
+        42,
+        {
+          title: "fix(backend): x",
+          body: [
+            "### Not verified",
+            "- [ ] The root `pnpm test`.",
+            "### Rollout",
+            "- The `pnpm test` job runs nightly.",
+            "Closes #42",
+          ].join("\n\n"),
+        },
+        [],
+        undefined,
+        [TEST]
+      )
+
+      assert.equal(
+        pr.body,
+        [
+          "### Rollout",
+          "- The `pnpm test` job runs nightly.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps an item that only uses a check's name as a word, or names a longer command", () => {
+      const items = [
+        "- [ ] A test in the running app.",
+        "- [ ] `pnpm test:e2e` in a browser.",
+        "- [ ] The e2e test checks the login page.",
+        "- [ ] The E2E test checks in a browser.",
+      ]
+      assert.equal(
+        notVerified(...items),
+        [
+          "It fixes it.",
+          `## Not verified\n\n${items.join("\n")}`,
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("drops a numbered item that names a passed check, and the lines nested under an item it drops", () => {
+      assert.equal(
+        notVerified(
+          "1. The root `pnpm test` fails in the sandbox.",
+          "   - See the reviewer's log.",
+          "2. The deploy works.",
+          "   - On staging."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\n2. The deploy works.\n   - On staging.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps what the Not verified section says outside its list", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The root `pnpm test` fails in the sandbox.",
+          "",
+          "The deploy needs a person, on staging."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\nThe deploy needs a person, on staging.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps the section after Not verified, whatever its heading's level", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The root `pnpm test` fails in the sandbox.",
+          "",
+          "### Screenshots",
+          "",
+          "The new page."
+        ),
+        [
+          "It fixes it.",
+          "### Screenshots\n\nThe new page.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
   })
 
   it("takes the title's first line", () => {
