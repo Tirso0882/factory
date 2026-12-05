@@ -36,6 +36,15 @@ export const runChecks = async (
   return results
 }
 
+/** Those of `checks` whose run in `results` exited 0. */
+export const passedChecks = (
+  checks: readonly Check[],
+  results: readonly CheckResult[]
+) =>
+  checks.filter(({ name }) =>
+    results.some((result) => result.name === name && result.exitCode === 0)
+  )
+
 /** The failed checks' output for the implementer, newest lines kept. */
 const failureLog = (failed: readonly CheckResult[]) =>
   failed

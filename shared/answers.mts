@@ -4,6 +4,7 @@
 import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
 import { type DiffSize, diffSizeText } from "./diff-size.mts"
+import type { Check } from "./factory.mts"
 import { type Finding, findingList } from "./weakened-checks.mts"
 
 const MAX_REASON_CHARS = 1500
@@ -92,6 +93,10 @@ const CONVENTIONAL_TITLE =
 const FOOTER =
   "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
 
+/** Matches the line of a body that closes issue `issue`. */
+const closingLine = (issue: number) =>
+  new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+
 const PERSON_HEADING = "## For a person to look at"
 const FINDINGS_INTRO =
   "The branch weakens these checks, and the fix attempts left them:"
@@ -108,7 +113,7 @@ const withPersonSection = (
   issue: number,
   findings: readonly Finding[]
 ) => {
-  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  const closing = closingLine(issue)
   const notes: string[] = []
   const rest: string[] = []
   // Where we are: outside the section, in the writer's notes, or in the
@@ -167,6 +172,68 @@ export const listFindings = (
   return footed ? `${listed}\n\n${FOOTER}` : listed
 }
 
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * Whether `item` names `check`: its command anywhere, or its name followed
+ * by "check", in backticks or not: "the lint check", "the `lint` check". A
+ * name alone isn't enough, in backticks or not: "Add a `test` fixture" and
+ * "the e2e test checks" use it as a word.
+ */
+const namesCheck = (item: string, { name, command }: Check) =>
+  new RegExp(`(?<![\\w:-])${escaped(command)}(?![\\w:-])`).test(item) ||
+  new RegExp(`\\bthe\\s+\`?${escaped(name)}\`?\\s+check\\b`, "i").test(item)
+
+/** A list item at the top of a section: a bullet or a number. */
+const ITEM = /^(?:[-*+]|\d+[.)])\s/
+
+/**
+ * `body` with no "Not verified" item that names one of `passed`, the checks
+ * the host ran on the branch as it ships and saw pass: the host's run beats
+ * any agent's word. The section goes once only its heading is left.
+ */
+const withoutPassedChecks = (
+  body: string,
+  issue: number,
+  passed: readonly Check[]
+) => {
+  if (passed.length === 0) return body
+  const closing = closingLine(issue)
+  const out: string[] = []
+  // The "Not verified" section being read, its heading first.
+  let section: string[] | undefined
+  // Whether the item being read goes, with the lines indented under it.
+  let dropping = false
+  const close = () => {
+    if (section?.slice(1).some((line) => line.trim() !== "")) {
+      out.push(...section)
+    }
+    section = undefined
+  }
+  for (const line of body.split("\n")) {
+    if (/^#{2,3}\s+Not verified\s*$/i.test(line)) {
+      close()
+      section = [line]
+      continue
+    }
+    // Any heading, a rule (the footer's) or the closing line ends it.
+    if (/^#{1,6}\s|^---\s*$/.test(line) || closing.test(line)) close()
+    if (!section) {
+      out.push(line)
+      continue
+    }
+    if (ITEM.test(line)) {
+      dropping = passed.some((check) => namesCheck(line, check))
+    } else if (/^\S/.test(line)) dropping = false
+    if (!dropping) section.push(line)
+  }
+  close()
+  return out
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
 /** The line a pull request past `limits.largeDiffLines` opens with. */
 const largeDiffNote = (size: DiffSize) =>
   `> [!NOTE]\n> This pull request is large: ${diffSizeText(size)}. It may be worth splitting.`
@@ -176,16 +243,18 @@ const largeDiffNote = (size: DiffSize) =>
  * line, and its body with the weakened checks that survived, a closing line
  * for the issue and the factory's footer. A `largeDiff` opens the body. A title
  * that isn't a conventional commit is the host's to warn of: release tooling
- * may read it.
+ * may read it. `passed` are the checks the host's run on the branch passed:
+ * the body's "Not verified" section lists none of them.
  */
 export const finishPullRequest = (
   issue: number,
   draft: PullRequestDraft,
   findings: readonly Finding[] = [],
-  largeDiff?: DiffSize
+  largeDiff?: DiffSize,
+  passed: readonly Check[] = []
 ) => {
   const title = draft.title.trim().split("\n")[0] ?? ""
-  let body = draft.body.trim()
+  let body = withoutPassedChecks(draft.body.trim(), issue, passed)
   if (largeDiff) body = `${largeDiffNote(largeDiff)}\n\n${body}`
   if (!new RegExp(`\\b(Closes|Fixes|Resolves) #${issue}\\b`, "i").test(body)) {
     body += `\n\nCloses #${issue}`

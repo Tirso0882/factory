@@ -9,7 +9,11 @@ import {
   finishPullRequest,
 } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
-import { type CheckResult, checkResultsText } from "../../shared/checks.mts"
+import {
+  type CheckResult,
+  checkResultsText,
+  passedChecks,
+} from "../../shared/checks.mts"
 import type { DiffSize } from "../../shared/diff-size.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
@@ -65,7 +69,8 @@ export const writePullRequest = async (
  * branch was at on GitHub when the run started ("" for none). `findings` are
  * the weakened checks the fix attempts left, for the pull request to list.
  * `largeDiff`, the branch's size when it's past `limits.largeDiffLines`,
- * opens the pull request's body.
+ * opens the pull request's body. A check that passed in `results` is no
+ * "Not verified" item, whatever an agent says.
  */
 export const publish = async (
   factory: ResolvedFactory,
@@ -91,7 +96,8 @@ export const publish = async (
     ticket.number,
     draft,
     findings,
-    largeDiff
+    largeDiff,
+    passedChecks(factory.checks, results)
   )
   if (!titleIsConventional) {
     console.warn(
