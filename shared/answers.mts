@@ -182,16 +182,21 @@ const NEEDS_PERSON =
   /\b(by hand|manual(ly)?|browser|person|people|human|looks?|looking|visual(ly)?|screenshots?|eyeball|click|decid(e|es|ing)|decision|judge?ment)\b/i
 
 /** Whether a Not verified item names a check CI ran, and needs no person.
- *  It names one in code, as "`e2e`": a check called "test" or "build" is
- *  also a plain word, and "Test the migration" isn't what CI ran. A matrix
- *  job's name counts without its parameters: "`test`" for "test (20)". */
+ *  It names one in code, followed by "check", "job" or "suite", as "the
+ *  `e2e` job": a check called "test" or "build" is also a plain word, and
+ *  "Test the migration" or "Add a `test` fixture" isn't what CI ran. A
+ *  matrix job's name counts without its parameters: "`test`" for
+ *  "test (20)". */
 const coveredByCi = (item: string, checks: readonly PassedCheck[]) =>
   !NEEDS_PERSON.test(item) &&
   checks.some(({ name }) =>
     [name, name.replace(/\s*\(.*\)\s*$/, "")].some(
       (candidate) =>
         candidate.trim() !== "" &&
-        item.toLowerCase().includes(`\`${candidate.trim().toLowerCase()}\``)
+        new RegExp(
+          `\`${escaped(candidate.trim())}\`\\s+(?:check|job|suite)s?\\b`,
+          "i"
+        ).test(item)
     )
   )
 

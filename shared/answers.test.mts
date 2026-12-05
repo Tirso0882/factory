@@ -653,6 +653,18 @@ describe("noting on a pull request that CI passed", () => {
     )
   })
 
+  it("leaves an item unticked that has a check's name in code but isn't about the check", () => {
+    const items = [
+      "- [ ] Add a `test` fixture for the empty cart",
+      "- [ ] The `e2e` folder has a README",
+    ]
+
+    assert.equal(
+      noteCiPassed(body(items), 42, SHA, CHECKS),
+      body(items, CI_LINE)
+    )
+  })
+
   it("leaves an item that needs a person unticked, even one naming a check", () => {
     const items = [
       "- [ ] Test the login by hand in a browser",
