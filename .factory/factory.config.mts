@@ -35,6 +35,28 @@ export default defineFactory({
   // The coding standards the reviewer holds each branch to, in .factory/.
   standards: "standards.md",
 
+  // The implementer and reviewer keep their default efforts (medium, high).
+  // Subagents run on Opus: the reviewer's /code-review subagents read the
+  // diff cold, and that review is what catches the edge cases.
+  models: {
+    subagent: "claude-opus-5-5",
+  },
+
   // Skills from ~/.claude/skills the agents may use.
-  skills: ["pr"],
+  skills: ["pr", "tdd", "code-review"],
+
+  instructions: {
+    // The prompt asks for test-first; the tdd skill holds the method. A
+    // batch of tests written before any code misses the cases only one
+    // test at a time brings up.
+    implement: [
+      "Use the tdd skill: one test, watch it fail, the least code that passes it, then the next test. Never write a batch of tests before the code.",
+      "No person is here to confirm the seams the skill asks about: choose them yourself, at the public interfaces the issue touches, and name them in your report.",
+    ].join("\n\n"),
+    // Two fresh subagents, one per axis, before the reviewer's own pass.
+    review: [
+      "Before your own review, run the code-review skill on the branch. The fixed point is the base branch this prompt diffs against. The spec is the issue above: hand it to the Spec subagent, don't fetch it. There's no person to ask: decide yourself.",
+      "Fix every finding that changes what the code does, test first. A note that describes wrong output, or text the code can drop, is a defect: fix it, don't only report it. Report only the judgement calls you chose not to act on, with why.",
+    ].join("\n\n"),
+  },
 })
