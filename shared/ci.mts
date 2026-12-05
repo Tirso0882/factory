@@ -21,8 +21,13 @@ const FAILED = new Set([
   "startup_failure",
 ])
 
-/** CI on a commit, once every check finished. */
-export type CiResult = { passed: true } | { passed: false; log: string }
+/** A check CI ran on a commit, and the page of its run. */
+export type PassedCheck = { name: string; url: string }
+
+/** CI on a commit, once every check finished: the checks it ran, if they
+ *  passed. */
+export type CiResult =
+  { passed: true; checks: PassedCheck[] } | { passed: false; log: string }
 
 /** How much of a failed check's log an agent gets, newest lines kept: for
  *  each check, and in all. */
@@ -108,7 +113,13 @@ const checkRuns = (sha: string) =>
 const verdict = (runs: CheckRun[]): CiResult => {
   const failed = runs.filter((r) => FAILED.has(r.conclusion ?? ""))
   return failed.length === 0
-    ? { passed: true }
+    ? {
+        passed: true,
+        // A skipped check ran nothing, so it vouches for nothing.
+        checks: runs
+          .filter((r) => r.conclusion === "success")
+          .map(({ name, html_url }) => ({ name, url: html_url })),
+      }
     : { passed: false, log: failureLog(failed) }
 }
 
@@ -122,7 +133,7 @@ export const checksOn = async (
   signal: AbortSignal
 ): Promise<CiResult> => {
   const runs = onHost("Reading the checks", () => checkRuns(sha))
-  if (runs.length === 0) return { passed: true }
+  if (runs.length === 0) return { passed: true, checks: [] }
   if (runs.some((r) => r.status !== "completed")) {
     return waitForChecks(timeouts, sha, signal)
   }

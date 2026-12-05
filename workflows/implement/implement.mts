@@ -9,12 +9,13 @@ import {
   DONE_OR_BLOCKED,
   DONE_OR_BLOCKED_PROMPT,
   listFindings,
+  noteCiPassed,
 } from "../../shared/answers.mts"
 import {
   untilCiPasses as untilCiAndScanPass,
   untilChecksPass,
 } from "../../shared/checks.mts"
-import { waitForChecks } from "../../shared/ci.mts"
+import { type PassedCheck, waitForChecks } from "../../shared/ci.mts"
 import { agentFor } from "../../shared/agents.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
@@ -121,7 +122,8 @@ export const untilSandboxChecksPass = async (
  * Wait for CI on the branch's pushed head, and scan the branch for a check it
  * weakens beyond the `known` ones. On a failure or a new finding the
  * implementer gets them, up to `limits.maxCiFixes` times, and the host pushes
- * each fix. Then pull request `pullRequest` lists the branch's findings.
+ * each fix. Then pull request `pullRequest` lists the branch's findings, and
+ * notes the commit CI passed on and its checks.
  */
 export const untilCiPasses = async (
   factory: ResolvedFactory,
@@ -132,11 +134,17 @@ export const untilCiPasses = async (
   signal: AbortSignal
 ) => {
   const { maxCiFixes, ciFixIterations } = factory.limits
+  // The commit CI last passed on, and its checks, for the pull request.
+  let passed: { sha: string; checks: PassedCheck[] } | undefined
   const findings = await untilCiAndScanPass(
     maxCiFixes,
     known,
-    () =>
-      waitForChecks(factory.timeouts, git("rev-parse", ticket.branch), signal),
+    async () => {
+      const sha = git("rev-parse", ticket.branch)
+      const result = await waitForChecks(factory.timeouts, sha, signal)
+      passed = result.passed ? { sha, checks: result.checks } : undefined
+      return result
+    },
     () => branchDiff(factory, ticket.branch),
     async (failure, attempt) => {
       console.log(
@@ -149,8 +157,9 @@ export const untilCiPasses = async (
       return true
     }
   )
-  // The list only informs a person: CI passed, so a failure to edit it
-  // doesn't fail the ticket.
+  // The list and the note only inform a person: CI passed, so a failure to
+  // edit them doesn't fail the ticket. The body is read right before the
+  // edit, so a person's edits to it survive.
   try {
     const { body } = ghJson<{ body: string }>(
       "pr",
@@ -161,7 +170,10 @@ export const untilCiPasses = async (
       "--json",
       "body"
     )
-    const listed = listFindings(body, ticket.number, findings)
+    let listed = listFindings(body, ticket.number, findings)
+    if (passed) {
+      listed = noteCiPassed(listed, ticket.number, passed.sha, passed.checks)
+    }
     if (listed !== body.trim()) {
       host(
         "gh",
@@ -171,7 +183,7 @@ export const untilCiPasses = async (
     }
   } catch (error) {
     console.warn(
-      `  #${ticket.number}: couldn't list the weakened checks on ${pullRequest}: ${String(error).split("\n")[0]}`
+      `  #${ticket.number}: couldn't update ${pullRequest}'s body: ${String(error).split("\n")[0]}`
     )
   }
 }

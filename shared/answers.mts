@@ -3,6 +3,7 @@
 
 import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
+import type { PassedCheck } from "./ci.mts"
 import { type DiffSize, diffSizeText } from "./diff-size.mts"
 import { type Finding, findingList } from "./weakened-checks.mts"
 
@@ -165,6 +166,85 @@ export const listFindings = (
   const text = footed ? trimmed.slice(0, -FOOTER.length).trimEnd() : trimmed
   const listed = withPersonSection(text, issue, findings)
   return footed ? `${listed}\n\n${FOOTER}` : listed
+}
+
+const NOT_VERIFIED_HEADING = /^#{2,3}\s+Not verified\s*$/i
+const CI_PASSED = "CI passed on `"
+const UNTICKED = /^(\s*[-*+]\s+)\[ \](\s.*)$/
+/** Words of an item only a person can check: CI passing doesn't cover it. */
+const NEEDS_PERSON =
+  /\b(by hand|manual(ly)?|browser|person|people|human|looks?|looking|visual(ly)?|screenshots?|eyeball|click|decid(e|es|ing)|decision|judge?ment)\b/i
+
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/** Whether a Not verified item names a check CI ran, and needs no person.
+ *  A matrix job's name counts without its parameters: "test" for "test (20)". */
+const coveredByCi = (item: string, checks: readonly PassedCheck[]) =>
+  !NEEDS_PERSON.test(item) &&
+  checks.some(({ name }) =>
+    [name, name.replace(/\s*\(.*\)\s*$/, "")].some(
+      (candidate) =>
+        candidate.trim() !== "" &&
+        new RegExp(
+          `(?<![\\w-])${escapeRegExp(candidate.trim())}(?![\\w-])`,
+          "i"
+        ).test(item)
+    )
+  )
+
+/**
+ * An open pull request's `body`, once CI passed on `sha` with `checks`: a line
+ * under its "Not verified" section saying so, linking each check's run, in
+ * place of any such line for an earlier commit, and the items a check CI ran
+ * clearly covers ticked. Everything else stays as it is, a person's edits too.
+ * With no section, the line goes just before the line closing `issue`.
+ */
+export const noteCiPassed = (
+  body: string,
+  issue: number,
+  sha: string,
+  checks: readonly PassedCheck[]
+) => {
+  if (checks.length === 0) return body
+  const note = `${CI_PASSED}${sha.slice(0, 7)}\`: ${checks
+    .map(({ name, url }) => `[${name}](${url})`)
+    .join(", ")}`
+  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  const lines: string[] = []
+  // GitHub keeps a body edited on its site with Windows line endings.
+  for (const line of body.replace(/\r\n/g, "\n").trim().split("\n")) {
+    if (!line.startsWith(CI_PASSED)) {
+      lines.push(line)
+      continue
+    }
+    // Drop the earlier note with the blank line that set it apart.
+    if (lines.at(-1)?.trim() === "") lines.pop()
+  }
+  const heading = lines.findIndex((line) => NOT_VERIFIED_HEADING.test(line))
+  if (heading === -1) {
+    const closingAt = lines.findLastIndex((line) => closing.test(line))
+    const at = closingAt === -1 ? lines.length : closingAt
+    const around = closingAt === -1 ? ["", note] : [note, ""]
+    lines.splice(at, 0, ...around)
+    return lines.join("\n")
+  }
+  // The next section, a rule (the footer's) or the closing line ends it.
+  let end = lines.findIndex(
+    (line, i) =>
+      i > heading && (/^#{1,2}\s|^---\s*$/.test(line) || closing.test(line))
+  )
+  if (end === -1) end = lines.length
+  for (let i = heading + 1; i < end; i++) {
+    const item = UNTICKED.exec(lines[i]!)
+    if (item && coveredByCi(item[2]!, checks)) {
+      lines[i] = `${item[1]}[x]${item[2]}`
+    }
+  }
+  let last = end - 1
+  while (last > heading && lines[last]!.trim() === "") last--
+  lines.splice(last + 1, 0, "", note)
+  return lines.join("\n")
 }
 
 /** The line a pull request past `limits.largeDiffLines` opens with. */
