@@ -172,12 +172,13 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /**
  * Whether `item` names `check`: its command anywhere, or its name in
- * backticks or as "the name check". A bare word like "test" isn't enough.
+ * backticks or as "the name check". A bare word like "test" isn't enough,
+ * nor is "the e2e test checks", where the name is just a word.
  */
 const names = (item: string, { name, command }: Check) =>
   new RegExp(`(?<![\\w:-])${escaped(command)}(?![\\w:-])`).test(item) ||
   new RegExp(
-    `\`${escaped(name)}\`|\\b${escaped(name)}\`?\\s+checks?\\b`,
+    `\`${escaped(name)}\`|\\bthe\\s+${escaped(name)}\\s+check\\b`,
     "i"
   ).test(item)
 

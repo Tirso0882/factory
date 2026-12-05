@@ -296,10 +296,11 @@ describe("the reviewer's pull request", () => {
       )
     })
 
-    it("keeps an item that only mentions a word in a check's name, or a longer command", () => {
+    it("keeps an item that only uses a check's name as a word, or names a longer command", () => {
       const items = [
         "- [ ] A test in the running app.",
         "- [ ] `pnpm test:e2e` in a browser.",
+        "- [ ] The e2e test checks the login page.",
       ]
       assert.equal(
         notVerified(...items),
