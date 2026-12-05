@@ -9,6 +9,7 @@ import {
   finishPullRequest,
   listFindings,
 } from "./answers.mts"
+import { passedChecks } from "./checks.mts"
 import { readAnswer } from "./run-with-extraction.mts"
 
 const tagged = (tag: string, value: unknown) =>
@@ -267,6 +268,39 @@ describe("the reviewer's pull request", () => {
         [
           "It fixes it.",
           "## Not verified\n\n- [ ] Checked by hand in the running app.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps a check the host's run failed, and drops the root pnpm test its run passed", () => {
+      const pr = finishPullRequest(
+        42,
+        {
+          title: "fix(backend): x",
+          body: [
+            "It fixes it.",
+            "## Not verified\n\n- [ ] The root `pnpm test` fails in the sandbox.\n- [ ] `pnpm lint` fails.",
+            "Closes #42",
+          ].join("\n\n"),
+        },
+        [],
+        undefined,
+        passedChecks(
+          [TEST, LINT],
+          [
+            { name: "test", exitCode: 0, output: "# pass 12" },
+            { name: "lint", exitCode: 1, output: "1 problem" },
+          ]
+        )
+      )
+
+      assert.equal(
+        pr.body,
+        [
+          "It fixes it.",
+          "## Not verified\n\n- [ ] `pnpm lint` fails.",
           "Closes #42",
           FOOTER,
         ].join("\n\n")
