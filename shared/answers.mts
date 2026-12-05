@@ -94,6 +94,7 @@ const FOOTER =
   "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
 
 const PERSON_HEADING = "## For a person to look at"
+const PERSON_HEADING_LINE = /^#{2,3}\s+For a person to look at\s*$/i
 const FINDINGS_INTRO =
   "The branch weakens these checks, and the fix attempts left them:"
 
@@ -117,7 +118,7 @@ const withPersonSection = (
   let at: "outside" | "notes" | "findings" = "outside"
   let found = false
   for (const line of body.split("\n")) {
-    if (/^#{2,3}\s+For a person to look at\s*$/i.test(line)) {
+    if (PERSON_HEADING_LINE.test(line)) {
       at = "notes"
       found = true
       continue
@@ -175,61 +176,30 @@ const UNTICKED = /^(\s*[-*+]\s+)\[ \](\s.*)$/
 const NEEDS_PERSON =
   /\b(by hand|manual(ly)?|browser|person|people|human|looks?|looking|visual(ly)?|screenshots?|eyeball|click|decid(e|es|ing)|decision|judge?ment)\b/i
 
-const escapeRegExp = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-
 /** Whether a Not verified item names a check CI ran, and needs no person.
- *  A matrix job's name counts without its parameters: "test" for "test (20)". */
+ *  It names one in code, as "`e2e`": a check called "test" or "build" is
+ *  also a plain word, and "Test the migration" isn't what CI ran. A matrix
+ *  job's name counts without its parameters: "`test`" for "test (20)". */
 const coveredByCi = (item: string, checks: readonly PassedCheck[]) =>
   !NEEDS_PERSON.test(item) &&
   checks.some(({ name }) =>
     [name, name.replace(/\s*\(.*\)\s*$/, "")].some(
       (candidate) =>
         candidate.trim() !== "" &&
-        new RegExp(
-          `(?<![\\w-])${escapeRegExp(candidate.trim())}(?![\\w-])`,
-          "i"
-        ).test(item)
+        item.toLowerCase().includes(`\`${candidate.trim().toLowerCase()}\``)
     )
   )
 
-/**
- * An open pull request's `body`, once CI passed on `sha` with `checks`: a line
- * under its "Not verified" section saying so, linking each check's run, in
- * place of any such line for an earlier commit, and the items a check CI ran
- * clearly covers ticked. Everything else stays as it is, a person's edits too.
- * With no section, the line goes just before the line closing `issue`.
- */
-export const noteCiPassed = (
-  body: string,
-  issue: number,
-  sha: string,
+/** Ticks the items under the Not verified `heading` that `checks` cover, and
+ *  adds `note` at the section's end, in `lines`. */
+const noteUnder = (
+  lines: string[],
+  heading: number,
+  closing: RegExp,
+  note: string,
   checks: readonly PassedCheck[]
 ) => {
-  if (checks.length === 0) return body
-  const note = `${CI_PASSED}${sha.slice(0, 7)}\`: ${checks
-    .map(({ name, url }) => `[${name}](${url})`)
-    .join(", ")}`
-  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
-  const lines: string[] = []
-  // GitHub keeps a body edited on its site with Windows line endings.
-  for (const line of body.replace(/\r\n/g, "\n").trim().split("\n")) {
-    if (!line.startsWith(CI_PASSED)) {
-      lines.push(line)
-      continue
-    }
-    // Drop the earlier note with the blank line that set it apart.
-    if (lines.at(-1)?.trim() === "") lines.pop()
-  }
-  const heading = lines.findIndex((line) => NOT_VERIFIED_HEADING.test(line))
-  if (heading === -1) {
-    const closingAt = lines.findLastIndex((line) => closing.test(line))
-    const at = closingAt === -1 ? lines.length : closingAt
-    const around = closingAt === -1 ? ["", note] : [note, ""]
-    lines.splice(at, 0, ...around)
-    return lines.join("\n")
-  }
-  // The next section, a rule (the footer's) or the closing line ends it.
+  // The next section, a rule or the closing line ends it.
   let end = lines.findIndex(
     (line, i) =>
       i > heading && (/^#{1,2}\s|^---\s*$/.test(line) || closing.test(line))
@@ -244,7 +214,52 @@ export const noteCiPassed = (
   let last = end - 1
   while (last > heading && lines[last]!.trim() === "") last--
   lines.splice(last + 1, 0, "", note)
-  return lines.join("\n")
+}
+
+/**
+ * An open pull request's `body`, once CI passed on `sha` with `checks`: a line
+ * under its "Not verified" section saying so, linking each check's run, in
+ * place of any such line for an earlier commit, and the items a check CI ran
+ * clearly covers ticked. Everything else stays as it is, a person's edits too.
+ * With no section, the line goes where it would be: before the section for a
+ * person, the line closing `issue` or the footer, whichever comes first.
+ */
+export const noteCiPassed = (
+  body: string,
+  issue: number,
+  sha: string,
+  checks: readonly PassedCheck[]
+) => {
+  if (checks.length === 0) return body
+  const note = `${CI_PASSED}${sha.slice(0, 7)}\`: ${checks
+    .map(({ name, url }) => `[${name}](${url})`)
+    .join(", ")}`
+  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  // GitHub keeps a body edited on its site with Windows line endings.
+  const trimmed = body.replace(/\r\n/g, "\n").trim()
+  const footed = trimmed.endsWith(FOOTER)
+  const text = footed ? trimmed.slice(0, -FOOTER.length).trimEnd() : trimmed
+  const lines: string[] = []
+  for (const line of text.split("\n")) {
+    if (!line.startsWith(CI_PASSED)) {
+      lines.push(line)
+      continue
+    }
+    // Drop the earlier note with the blank line that set it apart.
+    if (lines.at(-1)?.trim() === "") lines.pop()
+  }
+  const heading = lines.findIndex((line) => NOT_VERIFIED_HEADING.test(line))
+  if (heading === -1) {
+    const before = lines.findIndex(
+      (line) => PERSON_HEADING_LINE.test(line) || closing.test(line)
+    )
+    if (before === -1) lines.push("", note)
+    else lines.splice(before, 0, note, "")
+  } else {
+    noteUnder(lines, heading, closing, note, checks)
+  }
+  const noted = lines.join("\n")
+  return footed ? `${noted}\n\n${FOOTER}` : noted
 }
 
 /** The line a pull request past `limits.largeDiffLines` opens with. */

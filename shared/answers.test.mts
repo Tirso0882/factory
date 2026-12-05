@@ -414,19 +414,43 @@ describe("noting on a pull request that CI passed", () => {
   it("ticks an item that names a check CI ran", () => {
     assert.equal(
       noteCiPassed(
-        body(["- [ ] The e2e suite passes against Postgres in Docker"]),
+        body(["- [ ] The `e2e` suite passes against Postgres in Docker"]),
         42,
         SHA,
         CHECKS
       ),
-      body(["- [x] The e2e suite passes against Postgres in Docker"], CI_LINE)
+      body(["- [x] The `e2e` suite passes against Postgres in Docker"], CI_LINE)
+    )
+  })
+
+  it("ticks an item that names a matrix check without its parameters", () => {
+    assert.equal(
+      noteCiPassed(body(["- [ ] The `test` job passes on Windows"]), 42, SHA, [
+        { name: "test (windows-latest)", url: "https://example.test/1" },
+      ]),
+      body(
+        ["- [x] The `test` job passes on Windows"],
+        "CI passed on `0123456`: [test (windows-latest)](https://example.test/1)"
+      )
+    )
+  })
+
+  it("leaves an item unticked that only uses a check's name as a word", () => {
+    const items = [
+      "- [ ] Test the migration against production data",
+      "- [ ] The e2e flow works with a real account",
+    ]
+
+    assert.equal(
+      noteCiPassed(body(items), 42, SHA, CHECKS),
+      body(items, CI_LINE)
     )
   })
 
   it("leaves an item that needs a person unticked, even one naming a check", () => {
     const items = [
       "- [ ] Test the login by hand in a browser",
-      "- [ ] Decide whether the e2e timeout is right",
+      "- [ ] Decide whether the `e2e` timeout is right",
       "- [ ] The page looks right",
     ]
     const noted = noteCiPassed(body(items), 42, SHA, CHECKS)
@@ -475,6 +499,32 @@ describe("noting on a pull request that CI passed", () => {
     assert.equal(
       noteCiPassed(`It fixes it.\n\nCloses #42\n\n${FOOTER}`, 42, SHA, CHECKS),
       ["It fixes it.", CI_LINE, "Closes #42", FOOTER].join("\n\n")
+    )
+  })
+
+  it("adds the line before the section for a person when nothing was left unverified", () => {
+    assert.equal(
+      noteCiPassed(
+        `It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.\n\nCloses #42\n\n${FOOTER}`,
+        42,
+        SHA,
+        CHECKS
+      ),
+      [
+        "It fixes it.",
+        CI_LINE,
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("adds the line before the footer when the body closes no issue", () => {
+    assert.equal(
+      noteCiPassed(`It fixes it.\n\n${FOOTER}`, 42, SHA, CHECKS),
+      ["It fixes it.", CI_LINE, FOOTER].join("\n\n")
     )
   })
 

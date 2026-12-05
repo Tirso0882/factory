@@ -45,6 +45,7 @@ Closes #{{ISSUE_NUMBER}}
 ```
 
 - Take the **Not verified** list from the `Not verified:` lines in the commit bodies and from your report. Leave the section out only if every criterion was verified.
+- When a check CI runs covers an item, name the check in code, as it is called in the CI workflow, such as `e2e`: once CI passes, the factory ticks the item.
 - Use the repo's domain language: the glossary `AGENTS.md` or `CLAUDE.md` points to, if there is one.
 - Keep it short. The maintainer reads the diff too.
 
