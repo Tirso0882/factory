@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { checkResultsText, untilChecksPass, untilCiPasses } from "./checks.mts"
+import {
+  checkResultsText,
+  passedChecks,
+  untilChecksPass,
+  untilCiPasses,
+} from "./checks.mts"
 import { TicketFailure } from "./failures.mts"
 
 type Exec = { exitCode: number; stdout?: string; stderr?: string }
@@ -338,6 +343,24 @@ line 38
 line 39
 line 40
 line 41`
+    )
+  })
+})
+
+describe("passedChecks", () => {
+  it("takes the configured checks whose run exited 0", () => {
+    const checks = [
+      { name: "typecheck", command: "pnpm typecheck" },
+      { name: "test", command: "pnpm test" },
+      { name: "e2e", command: "pnpm e2e" },
+    ]
+
+    assert.deepEqual(
+      passedChecks(checks, [
+        { name: "typecheck", exitCode: 2, output: "" },
+        { name: "test", exitCode: 0, output: "# pass 12" },
+      ]),
+      [{ name: "test", command: "pnpm test" }]
     )
   })
 })

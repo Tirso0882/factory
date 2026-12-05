@@ -4,6 +4,7 @@
 import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
 import { type DiffSize, diffSizeText } from "./diff-size.mts"
+import type { Check } from "./factory.mts"
 import { type Finding, findingList } from "./weakened-checks.mts"
 
 const MAX_REASON_CHARS = 1500
@@ -167,6 +168,62 @@ export const listFindings = (
   return footed ? `${listed}\n\n${FOOTER}` : listed
 }
 
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * Whether `item` names `check`: its command anywhere, or its name in
+ * backticks or as "the name check". A bare word like "test" isn't enough,
+ * nor is "the e2e test checks", where the name is just a word.
+ */
+const names = (item: string, { name, command }: Check) =>
+  new RegExp(`(?<![\\w:-])${escaped(command)}(?![\\w:-])`).test(item) ||
+  new RegExp(
+    `\`${escaped(name)}\`|\\bthe\\s+${escaped(name)}\\s+check\\b`,
+    "i"
+  ).test(item)
+
+/**
+ * `body` with no "Not verified" item that names one of `passed`, the checks
+ * the host ran on the branch as it ships and saw pass: the host's run beats
+ * any agent's word. The section goes once it lists nothing.
+ */
+const withoutPassedChecks = (
+  body: string,
+  issue: number,
+  passed: readonly Check[]
+) => {
+  if (passed.length === 0) return body
+  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  const out: string[] = []
+  let section: string[] | undefined
+  let dropping = false
+  const close = () => {
+    if (section?.some((line) => /^\s*[-*+]\s/.test(line))) out.push(...section)
+    section = undefined
+  }
+  for (const line of body.split("\n")) {
+    if (/^#{2,3}\s+Not verified\s*$/i.test(line)) {
+      close()
+      section = [line]
+      continue
+    }
+    if (/^#{1,3}\s|^---\s*$/.test(line) || closing.test(line)) close()
+    if (!section) {
+      out.push(line)
+      continue
+    }
+    if (/^\s*[-*+]\s/.test(line)) {
+      dropping = passed.some((check) => names(line, check))
+    } else if (!/^\s/.test(line)) dropping = false
+    if (!dropping) section.push(line)
+  }
+  close()
+  return out
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
 /** The line a pull request past `limits.largeDiffLines` opens with. */
 const largeDiffNote = (size: DiffSize) =>
   `> [!NOTE]\n> This pull request is large: ${diffSizeText(size)}. It may be worth splitting.`
@@ -176,16 +233,18 @@ const largeDiffNote = (size: DiffSize) =>
  * line, and its body with the weakened checks that survived, a closing line
  * for the issue and the factory's footer. A `largeDiff` opens the body. A title
  * that isn't a conventional commit is the host's to warn of: release tooling
- * may read it.
+ * may read it. `passed` are the checks the host's run on the branch passed:
+ * the body's "Not verified" section lists none of them.
  */
 export const finishPullRequest = (
   issue: number,
   draft: PullRequestDraft,
   findings: readonly Finding[] = [],
-  largeDiff?: DiffSize
+  largeDiff?: DiffSize,
+  passed: readonly Check[] = []
 ) => {
   const title = draft.title.trim().split("\n")[0] ?? ""
-  let body = draft.body.trim()
+  let body = withoutPassedChecks(draft.body.trim(), issue, passed)
   if (largeDiff) body = `${largeDiffNote(largeDiff)}\n\n${body}`
   if (!new RegExp(`\\b(Closes|Fixes|Resolves) #${issue}\\b`, "i").test(body)) {
     body += `\n\nCloses #${issue}`
