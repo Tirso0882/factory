@@ -244,7 +244,7 @@ describe("whatToAddress", () => {
       comments: [{ body: "Rename this.", createdAt: "2026-11-20T10:00:00Z" }],
     }
 
-    assert.deepEqual(whatToAddress(feedback, { passed: true }), {
+    assert.deepEqual(whatToAddress(feedback, { passed: true, checks: [] }), {
       ciFailure: "None: CI passes on the branch's head, or it has no checks.",
     })
   })
@@ -262,7 +262,7 @@ describe("whatToAddress", () => {
 
   it("finds nothing actionable with no feedback and CI passing", () => {
     assert.equal(
-      whatToAddress(noFeedback, { passed: true }),
+      whatToAddress(noFeedback, { passed: true, checks: [] }),
       "nothing actionable"
     )
   })
@@ -270,7 +270,7 @@ describe("whatToAddress", () => {
 
 describe("afterAddressing", () => {
   const red = { passed: false as const, log: "not ok 1" }
-  const green = { passed: true as const }
+  const green = { passed: true as const, checks: [] }
 
   it("has nothing to do when CI passes and the agent neither committed nor said anything", () => {
     assert.equal(
