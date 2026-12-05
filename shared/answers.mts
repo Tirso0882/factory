@@ -98,6 +98,10 @@ const PERSON_HEADING_LINE = /^#{2,3}\s+For a person to look at\s*$/i
 const FINDINGS_INTRO =
   "The branch weakens these checks, and the fix attempts left them:"
 
+/** The line of a body that closes `issue`. */
+const closingLine = (issue: number) =>
+  new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+
 /**
  * `body` with one "For a person to look at" section, just before its line
  * closing `issue`: the writer's own notes from any such sections it has, then
@@ -110,7 +114,7 @@ const withPersonSection = (
   issue: number,
   findings: readonly Finding[]
 ) => {
-  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  const closing = closingLine(issue)
   const notes: string[] = []
   const rest: string[] = []
   // Where we are: outside the section, in the writer's notes, or in the
@@ -234,7 +238,7 @@ export const noteCiPassed = (
   const note = `${CI_PASSED}${sha.slice(0, 7)}\`: ${checks
     .map(({ name, url }) => `[${name}](${url})`)
     .join(", ")}`
-  const closing = new RegExp(`^\\s*(?:Closes|Fixes|Resolves) #${issue}\\b`, "i")
+  const closing = closingLine(issue)
   // GitHub keeps a body edited on its site with Windows line endings.
   const trimmed = body.replace(/\r\n/g, "\n").trim()
   const footed = trimmed.endsWith(FOOTER)
