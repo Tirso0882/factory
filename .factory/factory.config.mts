@@ -48,15 +48,17 @@ export default defineFactory({
   instructions: {
     // The prompt asks for test-first; the tdd skill holds the method. A
     // batch of tests written before any code misses the cases only one
-    // test at a time brings up.
+    // test at a time brings up. A commit per slice shows the slicing in
+    // the branch's history.
     implement: [
-      "Use the tdd skill: one test, watch it fail, the least code that passes it, then the next test. Never write a batch of tests before the code.",
+      "Use the tdd skill and build in vertical slices. A slice is one behaviour the issue asks for, end to end: its test, watched failing, then the least code through every layer it needs (host code, prompt, config) to pass it. Commit each slice, then start the next. Never write a batch of tests before the code, or build one layer for every behaviour at once.",
       "No person is here to confirm the seams the skill asks about: choose them yourself, at the public interfaces the issue touches, and name them in your report.",
     ].join("\n\n"),
     // Two fresh subagents, one per axis, before the reviewer's own pass.
     review: [
       "Before your own review, run the code-review skill on the branch. The fixed point is the base branch this prompt diffs against. The spec is the issue above: hand it to the Spec subagent, don't fetch it. There's no person to ask: decide yourself.",
       "Fix every finding that changes what the code does, test first. A note that describes wrong output, or text the code can drop, is a defect: fix it, don't only report it. Report only the judgement calls you chose not to act on, with why.",
+      "For code that matches, filters or parses text, test what must not match as well as what must: an input that only uses the same word, or the same word in backticks. A rule the code's own comment allows can still be too broad: hold it to the issue, not to the comment.",
     ].join("\n\n"),
   },
 })
