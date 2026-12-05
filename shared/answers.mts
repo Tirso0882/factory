@@ -207,7 +207,7 @@ const withoutPassedChecks = (
       section = [line]
       continue
     }
-    if (/^#{1,2}\s|^---\s*$/.test(line) || closing.test(line)) close()
+    if (/^#{1,3}\s|^---\s*$/.test(line) || closing.test(line)) close()
     if (!section) {
       out.push(line)
       continue

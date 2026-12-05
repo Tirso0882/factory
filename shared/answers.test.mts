@@ -330,6 +330,35 @@ describe("the reviewer's pull request", () => {
       )
     })
 
+    it("ends a ### Not verified section at the next heading", () => {
+      const pr = finishPullRequest(
+        42,
+        {
+          title: "fix(backend): x",
+          body: [
+            "### Not verified",
+            "- [ ] The root `pnpm test`.",
+            "### Rollout",
+            "- The `pnpm test` job runs nightly.",
+            "Closes #42",
+          ].join("\n\n"),
+        },
+        [],
+        undefined,
+        [TEST]
+      )
+
+      assert.equal(
+        pr.body,
+        [
+          "### Rollout",
+          "- The `pnpm test` job runs nightly.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
     it("keeps an item that only uses a check's name as a word, or names a longer command", () => {
       const items = [
         "- [ ] A test in the running app.",
