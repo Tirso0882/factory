@@ -380,12 +380,64 @@ describe("the reviewer's pull request", () => {
         "- [ ] A test in the running app.",
         "- [ ] `pnpm test:e2e` in a browser.",
         "- [ ] The e2e test checks the login page.",
+        "- [ ] The E2E test checks in a browser.",
       ]
       assert.equal(
         notVerified(...items),
         [
           "It fixes it.",
           `## Not verified\n\n${items.join("\n")}`,
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("drops a numbered item that names a passed check, and the lines nested under an item it drops", () => {
+      assert.equal(
+        notVerified(
+          "1. The root `pnpm test` fails in the sandbox.",
+          "   - See the reviewer's log.",
+          "2. The deploy works.",
+          "   - On staging."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\n2. The deploy works.\n   - On staging.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps what the Not verified section says outside its list", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The root `pnpm test` fails in the sandbox.",
+          "",
+          "The deploy needs a person, on staging."
+        ),
+        [
+          "It fixes it.",
+          "## Not verified\n\nThe deploy needs a person, on staging.",
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
+    it("keeps the section after Not verified, whatever its heading's level", () => {
+      assert.equal(
+        notVerified(
+          "- [ ] The root `pnpm test` fails in the sandbox.",
+          "",
+          "### Screenshots",
+          "",
+          "The new page."
+        ),
+        [
+          "It fixes it.",
+          "### Screenshots\n\nThe new page.",
           "Closes #42",
           FOOTER,
         ].join("\n\n")
