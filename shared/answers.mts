@@ -171,16 +171,14 @@ export const listFindings = (
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /**
- * Whether `item` names `check`: its command anywhere, or its name in
- * backticks or as "the name check". A bare word like "test" isn't enough,
- * nor is "the e2e test checks", where the name is just a word.
+ * Whether `item` names `check`: its command anywhere, or its name followed
+ * by "check", in backticks or not: "the lint check", "the `lint` check". A
+ * name alone isn't enough, in backticks or not: "Add a `test` fixture" and
+ * "the e2e test checks" use it as a word.
  */
 const names = (item: string, { name, command }: Check) =>
   new RegExp(`(?<![\\w:-])${escaped(command)}(?![\\w:-])`).test(item) ||
-  new RegExp(
-    `\`${escaped(name)}\`|\\bthe\\s+${escaped(name)}\\s+check\\b`,
-    "i"
-  ).test(item)
+  new RegExp(`\\bthe\\s+\`?${escaped(name)}\`?\\s+check\\b`, "i").test(item)
 
 /**
  * `body` with no "Not verified" item that names one of `passed`, the checks

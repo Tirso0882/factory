@@ -323,6 +323,22 @@ describe("the reviewer's pull request", () => {
       )
     })
 
+    it("keeps an item that has a check's name in backticks but doesn't call it the check", () => {
+      const items = [
+        "- [ ] Add a `test` fixture by hand.",
+        "- [ ] The `lint` rules for the new folder.",
+      ]
+      assert.equal(
+        notVerified(...items),
+        [
+          "It fixes it.",
+          `## Not verified\n\n${items.join("\n")}`,
+          "Closes #42",
+          FOOTER,
+        ].join("\n\n")
+      )
+    })
+
     it("drops the section when it named only passed checks", () => {
       assert.equal(
         notVerified("- [ ] The root `pnpm test`.\n  It timed out."),
