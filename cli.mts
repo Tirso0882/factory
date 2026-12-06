@@ -4,11 +4,13 @@
 //   factory [--issue <n>]... [--parallel <n>]   build the backlog (main.mts)
 //           [--update-pr <n> | --address-pr <n> | --review <ref>]
 //   factory init              scaffold .factory/ in this repo
+//   factory bench [--case <name>]  replay the reviewer on the bench cases
 //   factory check [--quick]   check the sandbox without an agent
 //   factory preflight         one tiny agent call: does the token work?
 //   factory --version
 
 import { execFileSync } from "node:child_process"
+import { parseArgs } from "node:util"
 import { linkEditorTypes } from "./shared/editor-types.mts"
 import { factoryVersion, loadFactory } from "./shared/load-factory.mts"
 
@@ -18,6 +20,7 @@ const USAGE = `Usage, in a repo with .factory/factory.config.mts:
   factory --update-pr <n>                     only merge the base branch into it
   factory --address-pr <n>                    only address your review of it
   factory --review <ref> [--issue <n>]        only the reviewer, on a local branch
+  factory bench [--case <name>]               replay the reviewer on .factory/bench/
   factory check [--quick]                     check the sandbox, no tokens spent
   factory preflight                           check the Claude token
   factory --version`
@@ -90,6 +93,29 @@ const main = async (argv: readonly string[]) => {
         ctrlC()
       )
       process.exitCode = failed === 0 ? 0 : 1
+      return
+    }
+    case "bench": {
+      let only: string | undefined
+      try {
+        only = parseArgs({
+          args: rest,
+          options: { case: { type: "string" } },
+        }).values.case
+      } catch {
+        throw new Error(
+          `factory bench takes only --case <name>, got ${rest.join(" ")}.`
+        )
+      }
+      const { startServices, stopServices } = await import("./environment.mts")
+      const { runBench } = await import("./workflows/bench/bench.mts")
+      startServices(factory)
+      try {
+        const ranAll = await runBench(factory, root, only, ctrlC())
+        process.exitCode = ranAll ? 0 : 1
+      } finally {
+        stopServices(factory)
+      }
       return
     }
     case "preflight": {

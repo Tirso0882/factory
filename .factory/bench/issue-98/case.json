@@ -1,0 +1,15 @@
+{
+  "issue": 98,
+  "commit": "534419aef6d9cbef674d242097366c1efe5ec8c6",
+  "fetch": "pull/100/head",
+  "probes": [
+    {
+      "name": "a check's name in backticks keeps the item",
+      "command": "node --test .factory/bench/issue-98/backticks.probe.test.mts"
+    },
+    {
+      "name": "a section with no bullet is kept",
+      "command": "node --test .factory/bench/issue-98/no-bullet.probe.test.mts"
+    }
+  ]
+}

@@ -14,6 +14,8 @@ export interface SessionUsage {
   /** Absent when the session ended without a result line: unknown. */
   readonly costUsd?: number
   readonly turns?: number
+  /** Every model's tokens: input, output, and cache reads and writes. */
+  readonly tokens?: number
   readonly models?: readonly string[]
   /** The last rate limit event the session saw. */
   readonly rateLimit?: RateLimit
@@ -31,7 +33,13 @@ export interface RateLimit {
 
 type StreamFact =
   | { type: "init"; id: string }
-  | { type: "result"; costUsd: number; turns: number; models: string[] }
+  | {
+      type: "result"
+      costUsd: number
+      turns: number
+      tokens: number
+      models: string[]
+    }
   | { type: "rate-limit"; rateLimit: RateLimit }
 
 const asObject = (value: unknown): Record<string, unknown> | undefined =>
@@ -66,6 +74,25 @@ const nearestWindow = (info: Record<string, unknown>) => {
   return nearest
 }
 
+// The token counts in each model's entry of a result line's `modelUsage`.
+const TOKEN_FIELDS = [
+  "inputTokens",
+  "outputTokens",
+  "cacheReadInputTokens",
+  "cacheCreationInputTokens",
+]
+
+/** The tokens of every model in a result line's `modelUsage`, subagents'
+ *  models included. */
+const tokensOf = (modelUsage: Record<string, unknown>) => {
+  let tokens = 0
+  for (const value of Object.values(modelUsage)) {
+    const model = asObject(value)
+    for (const field of TOKEN_FIELDS) tokens += asNumber(model?.[field]) ?? 0
+  }
+  return tokens
+}
+
 /** The usage facts in one stream-json line, if it has any. */
 const parseLine = (line: string): StreamFact | undefined => {
   if (!line.startsWith("{")) return undefined
@@ -86,11 +113,13 @@ const parseLine = (line: string): StreamFact | undefined => {
     typeof obj.total_cost_usd === "number" &&
     typeof obj.num_turns === "number"
   ) {
+    const modelUsage = asObject(obj.modelUsage) ?? {}
     return {
       type: "result",
       costUsd: obj.total_cost_usd,
       turns: obj.num_turns,
-      models: Object.keys(asObject(obj.modelUsage) ?? {}),
+      tokens: tokensOf(modelUsage),
+      models: Object.keys(modelUsage),
     }
   }
   const info = asObject(obj?.rate_limit_info)
@@ -184,6 +213,7 @@ export const createUsage = (log: (line: string) => void = console.log) => {
           if (resumed) {
             delete resumed.costUsd
             delete resumed.turns
+            delete resumed.tokens
             delete resumed.models
             current = resumed
           } else {
@@ -200,6 +230,7 @@ export const createUsage = (log: (line: string) => void = console.log) => {
         }
         session.costUsd = line.costUsd
         session.turns = line.turns
+        session.tokens = line.tokens
         session.models = line.models
       }
     },

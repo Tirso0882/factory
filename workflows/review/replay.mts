@@ -3,6 +3,7 @@
 // the machine: no push, pull request, label or comment. The branch and the
 // reviewer's commits on it stay, to compare with another replay of `ref`.
 
+import type { Sandbox } from "@ai-hero/sandcastle"
 import { openSandbox, setUpSandbox } from "../../environment.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { readTicket } from "../../shared/github.mts"
@@ -19,12 +20,17 @@ const exists = (ref: string) => {
   }
 }
 
-/** Replay the reviewer on `ref`, which builds `issue`. */
-export const replayReview = async (
+/** Replay the reviewer on `ref`, which builds `issue`. `afterReview` gets
+ *  the sandbox once the reviewer is done, before it closes, such as for the
+ *  bench to run its probes in. */
+export const replayReview = async <T = undefined,>(
   factory: ResolvedFactory,
   ref: string,
   issue: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  // T is undefined when no afterReview is given.
+  afterReview: (box: Omit<Sandbox, "close">) => Promise<T> = () =>
+    Promise.resolve(undefined as T)
 ) => {
   const { names } = factory
   const commit = `${ref}^{commit}`
@@ -51,5 +57,6 @@ export const replayReview = async (
   await using box = await openSandbox(factory, branch, 1)
   await setUpSandbox(factory, box, signal)
   const { report } = await review(factory, box, { ...ticket, branch }, signal)
-  return { branch, start, report }
+  const after = await afterReview(box)
+  return { branch, start, report, after }
 }

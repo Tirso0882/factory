@@ -57,9 +57,39 @@ describe("usage", () => {
         id: "a",
         costUsd: 1.25,
         turns: 12,
+        tokens: 1500,
         models: ["claude-opus-5-5"],
       },
     ])
+  })
+
+  it("counts every model's tokens, cached ones too", () => {
+    const usage = createUsage(() => {})
+    feed(usage.record("#42", "reviewer", "reviewer #42"), [
+      init("a"),
+      JSON.stringify({
+        type: "result",
+        num_turns: 30,
+        total_cost_usd: 1.33,
+        modelUsage: {
+          "claude-opus-5-5": {
+            inputTokens: 40,
+            outputTokens: 9000,
+            cacheReadInputTokens: 1200000,
+            cacheCreationInputTokens: 150000,
+            costUSD: 1.2,
+          },
+          "claude-haiku-5-5": {
+            inputTokens: 2000,
+            outputTokens: 500,
+            cacheReadInputTokens: 30000,
+            cacheCreationInputTokens: 0,
+            costUSD: 0.13,
+          },
+        },
+      }),
+    ])
+    assert.equal(usage.sessions()[0]?.tokens, 1391540)
   })
 
   it("leaves a session killed before its result line unknown", () => {
