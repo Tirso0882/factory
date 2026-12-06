@@ -142,6 +142,100 @@ export default defineFactory({ version: "^99.0.0", toolchains: [fromTheFuture()]
   })
 })
 
+describe("factory bench", () => {
+  /** A project with an origin, and a bench case for each of `cases`, by
+   *  name: its case.json's text. */
+  const benchProject = (cases: Record<string, string>) => {
+    const dir = project(configFor(`^${factoryVersion()}`))
+    execFileSync("git", [
+      "-C",
+      dir,
+      "remote",
+      "add",
+      "origin",
+      "https://github.com/example/shop.git",
+    ])
+    for (const [name, text] of Object.entries(cases)) {
+      mkdirSync(join(dir, ".factory/bench", name), { recursive: true })
+      writeFileSync(join(dir, ".factory/bench", name, "case.json"), text)
+    }
+    return dir
+  }
+
+  it("lists the bench in its help", () => {
+    const run = factory(tmpdir(), ["--help"])
+    assert.match(
+      run.stdout,
+      /factory bench \[--case <name>\] +replay the reviewer on \.factory\/bench\//
+    )
+  })
+
+  it("takes only --case", () => {
+    const run = factory(benchProject({}), ["bench", "--nope"])
+    assert.equal(run.status, 1)
+    assert.match(
+      run.stderr,
+      /factory bench takes only --case <name>, got --nope\./
+    )
+  })
+
+  it("names the cases there are when --case names another", () => {
+    const run = factory(benchProject({ "issue-98": "{}" }), [
+      "bench",
+      "--case",
+      "issue-7",
+    ])
+    assert.equal(run.status, 1)
+    assert.match(
+      run.stderr,
+      /there's no \.factory\/bench\/issue-7\/\. The cases: issue-98\./
+    )
+  })
+
+  it("fails each broken case alone, naming the case and what's wrong", () => {
+    const dir = benchProject({
+      "bad-json": "{ issue: 98",
+      unfetchable: JSON.stringify({
+        issue: 98,
+        commit: "534419aef6d9cbef674d242097366c1efe5ec8c6",
+        probes: [{ name: "fixed", command: "true" }],
+      }),
+    })
+    const run = factory(dir, ["bench"])
+    assert.equal(run.status, 1, run.stderr)
+    assert.match(run.stdout, /^bad-json +failed /m)
+    assert.match(run.stdout, /^unfetchable +failed /m)
+    assert.match(run.stdout, /^✗ bad-json: case\.json isn't JSON/m)
+    assert.match(
+      run.stdout,
+      /^✗ unfetchable: there's no commit 534419aef6d9 here: add fetch to case\.json/m
+    )
+    const [log] = readdirSync(join(dir, ".factory/logs")).filter((file) =>
+      /^bench-.*\.json$/.test(file)
+    )
+    assert.ok(log, "no bench results in .factory/logs")
+    const results = JSON.parse(
+      readFileSync(join(dir, ".factory/logs", log), "utf8")
+    ) as { cases: { name: string; status: string }[]; total: unknown }
+    assert.deepEqual(
+      results.cases.map(({ name, status }) => ({ name, status })),
+      [
+        { name: "bad-json", status: "failed" },
+        { name: "unfetchable", status: "failed" },
+      ]
+    )
+    assert.deepEqual(results.total, {
+      caught: 0,
+      probes: 0,
+      failed: 2,
+      costUsd: 0,
+      tokens: 0,
+      turns: 0,
+      unknownSessions: 0,
+    })
+  })
+})
+
 describe("factory init", () => {
   it("scaffolds .factory/ and ignores what a run writes", () => {
     const dir = repo()

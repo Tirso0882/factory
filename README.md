@@ -58,6 +58,7 @@ factory                   # build the ready-for-agent backlog
 | `factory --address-pr <n>` | Only addresses your review of one pull request                   |
 | `factory --update-pr <n>`  | Only merges the base branch into one pull request                |
 | `factory --review <ref>`   | Only runs the reviewer, on a local branch: see below             |
+| `factory bench`            | Replays the reviewer on the bench cases: see below               |
 | `factory init`             | Scaffolds `.factory/`                                            |
 | `factory check [--quick]`  | Checks the sandbox without an agent; `--quick` skips slow checks |
 | `factory preflight`        | Checks the Claude token                                          |
@@ -65,6 +66,24 @@ factory                   # build the ready-for-agent backlog
 Set `FACTORY_DEBUG=1` for full stack traces.
 
 `factory --review <ref> --issue <n>` replays a review: it puts a new local branch, `factory/issue-<n>-replay-<k>`, at `ref`, runs only the reviewer on it against issue `<n>`, and prints its report. Nothing is pushed and nothing on GitHub changes, so you can replay the same `ref` with another prompt and compare the branches. For a past pull request, `ref` is the implementer's last commit (`git fetch origin pull/<n>/head` fetches its commits). `--issue` can go when `ref` is a `factory/issue-<n>` branch. The diff the reviewer reads starts where `ref` meets the base branch, so a squash-merged pull request replays with its own diff.
+
+`factory bench` measures the reviewer on defects you know of. A bench case is a folder, `.factory/bench/<name>/`, with a `case.json`:
+
+```json
+{
+  "issue": 98,
+  "commit": "534419aef6d9cbef674d242097366c1efe5ec8c6",
+  "fetch": "pull/100/head",
+  "probes": [
+    {
+      "name": "a section with no bullet is kept",
+      "command": "node --test .factory/bench/issue-98/no-bullet.probe.test.mts"
+    }
+  ]
+}
+```
+
+`commit` is the implementer's last commit before review, and `fetch` what `git fetch origin` needs to get it when the clone lacks it. Each probe is a command that exits 0 once its defect is fixed, and the files it needs go in the case's folder, where the project's checks don't run them. For each case, or only `--case <name>`, the bench replays the review on `commit` as `--review` does, copies the case's folder into the replay's worktree, uncommitted, and runs the probes and the checks there. It prints a table, a row per case and a total, of the probes caught (passed), whether the checks pass, and the reviewer's cost, tokens and turns, and writes the same to `.factory/logs/bench-<time>.json` to compare two runs. A case whose `case.json` is invalid, or whose commit can't be fetched, fails alone. Nothing is pushed and nothing on GitHub changes. Each case costs a review session.
 
 ## How a run works
 
