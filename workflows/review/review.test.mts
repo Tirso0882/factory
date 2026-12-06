@@ -50,8 +50,9 @@ describe("the review prompt", () => {
     assert.match(brief, /edge cases and error paths the tests miss/iu)
   })
 
-  it("has the reviewer fix the subagents' findings test first, or report why not", () => {
+  it("has the reviewer wait for the subagents' findings and fix them test first, or report why not", () => {
     const subagents = section("# FRESH EYES")
+    assert.match(subagents, /Wait for both/u)
     assert.match(subagents, /test first/u)
     assert.match(subagents, /report why/u)
   })
