@@ -36,6 +36,11 @@ export default defineFactory({
   // branch to, in .factory/.
   standards: "standards.md",
 
+  // The reviewer at xhigh effort: on the issue-98 bench case it caught both
+  // defects in each of 2 runs, for about $1.30 a review; at high it caught 1
+  // of 2 in each of 5, for about $0.65.
+  models: { reviewer: { effort: "xhigh" } },
+
   // Skills from ~/.claude/skills the agents may use.
   skills: ["pr"],
 })
