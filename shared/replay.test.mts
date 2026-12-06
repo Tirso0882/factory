@@ -62,7 +62,7 @@ describe("replayBranch", () => {
 })
 
 describe("reportLines", () => {
-  it("lists each criterion's status, the changes and the notes", () => {
+  it("lists each criterion's status, the changes, what's left unfixed and the notes", () => {
     assert.deepEqual(
       reportLines({
         criteria: [
@@ -75,6 +75,12 @@ describe("reportLines", () => {
           { criterion: "Totals round to cents", status: "missing", test: null },
         ],
         changes: ["Fixed the rounding of a negative total."],
+        unfixed: [
+          {
+            finding: "The cart has no rate limit.",
+            reason: "Out of the issue's scope.",
+          },
+        ],
         notes: [],
       }),
       [
@@ -84,6 +90,8 @@ describe("reportLines", () => {
         "  ✗ Totals round to cents: missing",
         "Changes:",
         "  - Fixed the rounding of a negative total.",
+        "Left unfixed:",
+        "  - The cart has no rate limit. (Out of the issue's scope.)",
         "Notes: none",
       ]
     )

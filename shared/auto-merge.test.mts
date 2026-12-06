@@ -16,6 +16,7 @@ const MET: ReviewReport = {
     { criterion: "The total shows on the receipt", status: "met", test: "b" },
   ],
   changes: [],
+  unfixed: [],
   notes: [],
 }
 

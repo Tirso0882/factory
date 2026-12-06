@@ -6,6 +6,7 @@ import type { Sandbox } from "@ai-hero/sandcastle"
 import {
   PULL_REQUEST_DRAFT,
   PULL_REQUEST_PROMPT,
+  type UnfixedFinding,
   finishPullRequest,
 } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
@@ -67,8 +68,8 @@ export const writePullRequest = async (
 /**
  * Write, push and open the pull request; its URL. `onGitHub` is the commit the
  * branch was at on GitHub when the run started ("" for none). `findings` are
- * the weakened checks the fix attempts left, for the pull request to list.
- * `largeDiff`, the branch's size when it's past `limits.largeDiffLines`,
+ * the weakened checks the fix attempts left, and `unfixed` the findings the
+ * reviewer left unfixed, for the pull request to list. `largeDiff`, the branch's size when it's past `limits.largeDiffLines`,
  * opens the pull request's body. A check that passed in `results` is no
  * "Not verified" item, whatever an agent says.
  */
@@ -80,6 +81,7 @@ export const publish = async (
   results: readonly CheckResult[],
   onGitHub: string,
   findings: readonly Finding[],
+  unfixed: readonly UnfixedFinding[],
   largeDiff: DiffSize | undefined,
   signal: AbortSignal
 ) => {
@@ -97,7 +99,8 @@ export const publish = async (
     draft,
     findings,
     largeDiff,
-    passedChecks(factory.checks, results)
+    passedChecks(factory.checks, results),
+    unfixed
   )
   if (!titleIsConventional) {
     console.warn(

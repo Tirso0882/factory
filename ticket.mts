@@ -130,6 +130,7 @@ const buildTicket = async (
       results,
       onGitHub,
       findings,
+      report.unfixed,
       progress.largeDiff,
       signal
     )
