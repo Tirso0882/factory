@@ -90,13 +90,26 @@ export const ensureCommit = (
       `there's no commit ${short} here: add fetch to ${CASE_FILE}, such as "pull/100/head".`
     )
   }
-  git("fetch", "--quiet", "--no-tags", "origin", fetch)
+  try {
+    git("fetch", "--quiet", "--no-tags", "origin", fetch)
+  } catch (error) {
+    const why = (error instanceof Error ? error.message : String(error))
+      .trim()
+      .split("\n")[0]
+    throw new Error(
+      `fetching origin's ${fetch} failed: ${why}. Fix fetch in ${CASE_FILE}.`,
+      { cause: error }
+    )
+  }
   if (!here()) {
     throw new Error(
       `commit ${short} isn't in origin's ${fetch}: fix fetch or commit in ${CASE_FILE}.`
     )
   }
 }
+
+/** A probe's run: caught when it exited 0, its defect fixed. */
+export type ProbeResult = { name: string; caught: boolean }
 
 /** Run each probe with `exec`, in order. A probe that exits 0 caught its
  *  defect: the defect is fixed. */
@@ -105,7 +118,7 @@ export const runProbes = async (
   probes: BenchCase["probes"],
   signal: AbortSignal
 ) => {
-  const results: { name: string; caught: boolean }[] = []
+  const results: ProbeResult[] = []
   for (const { name, command } of probes) {
     const { exitCode } = await until(exec(command), signal)
     results.push({ name, caught: exitCode === 0 })
@@ -164,16 +177,24 @@ export type CaseResult =
       commit: string
       /** The replay's local branch, with the reviewer's commits on it. */
       branch: string
-      probes: { name: string; caught: boolean }[]
+      probes: ProbeResult[]
       checks: { name: string; exitCode: number }[]
       usage: CaseUsage
     }
   | { name: string; status: "failed"; error: string; usage: CaseUsage }
 
+const caughtCount = (probes: readonly ProbeResult[]) =>
+  probes.filter(({ caught }) => caught).length
+
+const checksPass = (checks: readonly { exitCode: number }[]) =>
+  checks.every(({ exitCode }) => exitCode === 0)
+
 const total = (results: readonly CaseResult[]) => {
   const sum = {
     caught: 0,
     probes: 0,
+    /** The cases whose checks all pass. */
+    checksPass: 0,
     failed: 0,
     costUsd: 0,
     tokens: 0,
@@ -182,8 +203,9 @@ const total = (results: readonly CaseResult[]) => {
   }
   for (const result of results) {
     if (result.status === "ran") {
-      sum.caught += result.probes.filter(({ caught }) => caught).length
+      sum.caught += caughtCount(result.probes)
       sum.probes += result.probes.length
+      if (checksPass(result.checks)) sum.checksPass++
     } else sum.failed++
     sum.costUsd += result.usage.costUsd
     sum.tokens += result.usage.tokens
@@ -195,7 +217,11 @@ const total = (results: readonly CaseResult[]) => {
 
 /** What the bench writes to its log file, for two runs to compare. */
 export const benchReport = (results: readonly CaseResult[]) => ({
-  cases: results,
+  cases: results.map((result) =>
+    result.status === "ran"
+      ? { ...result, checksPass: checksPass(result.checks) }
+      : result
+  ),
   total: total(results),
 })
 
@@ -218,10 +244,10 @@ export const benchTable = (results: readonly CaseResult[]) => {
     ...results.map((result) => [
       result.name,
       result.status === "ran"
-        ? `${result.probes.filter(({ caught }) => caught).length}/${result.probes.length}`
+        ? `${caughtCount(result.probes)}/${result.probes.length}`
         : "failed",
       result.status === "ran"
-        ? result.checks.every(({ exitCode }) => exitCode === 0)
+        ? checksPass(result.checks)
           ? "pass"
           : "fail"
         : "",

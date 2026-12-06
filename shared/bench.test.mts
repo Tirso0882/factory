@@ -223,10 +223,11 @@ describe("benchTable", () => {
 describe("benchReport", () => {
   it("gives each case's results and the total", () => {
     assert.deepEqual(benchReport([ran, failed]), {
-      cases: [ran, failed],
+      cases: [{ ...ran, checksPass: true }, failed],
       total: {
         caught: 1,
         probes: 2,
+        checksPass: 1,
         failed: 1,
         costUsd: 1.33,
         tokens: 1391540,
@@ -276,6 +277,19 @@ describe("ensureCommit", () => {
     assert.deepEqual(
       calls.find(([command]) => command === "fetch"),
       ["fetch", "--quiet", "--no-tags", "origin", "pull/100/head"]
+    )
+  })
+
+  it("names what it fetched when origin hasn't got it", () => {
+    const git = (...args: string[]) => {
+      if (args[0] === "fetch") {
+        throw new Error("fatal: couldn't find remote ref pull/100/head")
+      }
+      throw new Error("fatal: Needed a single revision")
+    }
+    assert.throws(
+      () => ensureCommit(git, parseCase(caseJson())),
+      /fetching origin's pull\/100\/head failed: fatal: couldn't find remote ref pull\/100\/head\. Fix fetch in case\.json\./
     )
   })
 

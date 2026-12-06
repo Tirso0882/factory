@@ -227,6 +227,7 @@ describe("factory bench", () => {
     assert.deepEqual(results.total, {
       caught: 0,
       probes: 0,
+      checksPass: 0,
       failed: 2,
       costUsd: 0,
       tokens: 0,

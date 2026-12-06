@@ -49,7 +49,11 @@ const runCase = async (
 ) => {
   const folder = join(benchDir, name)
   const file = join(folder, CASE_FILE)
-  if (!existsSync(file)) throw new Error(`there's no ${CASE_FILE}.`)
+  if (!existsSync(file)) {
+    throw new Error(
+      `there's no ${CASE_FILE}: add one to ${BENCH_DIR}/${name}/, or remove the folder.`
+    )
+  }
   const benchCase = parseCase(readFileSync(file, "utf8"))
   ensureCommit(git, benchCase)
   console.log(`\n=== ${name} ===\n`)

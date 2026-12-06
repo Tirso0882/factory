@@ -29,10 +29,8 @@ export const replayReview = async <T = undefined,>(
   issue: number,
   signal: AbortSignal,
   // T is undefined when no afterReview is given.
-  afterReview: (
-    box: Omit<Sandbox, "close">,
-    branch: string
-  ) => Promise<T> = () => Promise.resolve(undefined as T)
+  afterReview: (box: Omit<Sandbox, "close">) => Promise<T> = () =>
+    Promise.resolve(undefined as T)
 ) => {
   const { names } = factory
   const commit = `${ref}^{commit}`
@@ -59,6 +57,6 @@ export const replayReview = async <T = undefined,>(
   await using box = await openSandbox(factory, branch, 1)
   await setUpSandbox(factory, box, signal)
   const { report } = await review(factory, box, { ...ticket, branch }, signal)
-  const after = await afterReview(box, branch)
+  const after = await afterReview(box)
   return { branch, start, report, after }
 }
