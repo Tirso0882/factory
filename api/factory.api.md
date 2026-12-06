@@ -50,6 +50,7 @@ export type FactoryConfig = {
     skills?: readonly string[];
     standards?: string;
     instructions?: Partial<Record<Workflow, string>>;
+    autoMerge?: MergeMethod;
 };
 
 // @public
@@ -86,6 +87,9 @@ type Lockfile = {
     regenerate: string;
     install: string;
 };
+
+// @public
+export type MergeMethod = "squash" | "merge" | "rebase";
 
 // @public (undocumented)
 export type ModelChoice = {

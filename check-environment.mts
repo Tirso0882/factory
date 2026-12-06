@@ -1,7 +1,8 @@
 // Proves the sandbox environment works, without running an agent: it opens
 // one sandbox on a throwaway branch, installs it the way an implementer's is,
 // then runs the config's probes and checks (.factory/factory.config.mts) and
-// the factory's security checks, which always run (shared/factory.mts).
+// the factory's security checks, which always run (shared/factory.mts). With
+// `autoMerge` set, it checks the repo allows auto-merge too.
 //
 // Run it after changing `.factory/factory.config.mts`, the lockfiles or the
 // toolchain, and before leaving the factory alone:
@@ -29,6 +30,11 @@ import {
   secretsIn,
 } from "./shared/env-leaks.mts"
 import { type ResolvedFactory, checkPlan } from "./shared/factory.mts"
+import { REPO, ghJson } from "./shared/host.mts"
+import {
+  type RepoSettings,
+  repoAutoMergeProblem,
+} from "./shared/auto-merge.mts"
 import { MAX_CHECK_OUTPUT_LINES } from "./shared/checks.mts"
 import { until } from "./shared/until.mts"
 
@@ -62,6 +68,29 @@ const checkEnvLeaks = async (
   }
   console.log(`FAIL  ${name}`)
   for (const leak of leaks) console.log(`      ${leak.name}: ${leak.reason}`)
+  return false
+}
+
+/** Whether the repo allows the auto-merge the project's `autoMerge` asks for.
+ *  A project that leaves it off has nothing to check. */
+const checkAutoMerge = (factory: ResolvedFactory) => {
+  if (factory.autoMerge === undefined) return true
+  const name = "the repo allows auto-merge"
+  let repo: RepoSettings
+  try {
+    repo = ghJson<RepoSettings>("api", `repos/${REPO}`)
+  } catch (error) {
+    console.log(`FAIL  ${name} (couldn't read the repo's settings)`)
+    console.log(`      ${String(error).split("\n")[0]}`)
+    return false
+  }
+  const problem = repoAutoMergeProblem(factory.autoMerge, repo)
+  if (problem === undefined) {
+    console.log(`ok    ${name}`)
+    return true
+  }
+  console.log(`FAIL  ${name}`)
+  console.log(`      ${problem}`)
   return false
 }
 
@@ -99,6 +128,7 @@ export const checkEnvironment = async (
   }
 
   let failed = 0
+  if (!checkAutoMerge(factory)) failed++
 
   try {
     startServices(factory)

@@ -131,6 +131,11 @@ ${checkLines(on)}
   // Guidance appended to a workflow's prompt.
   // instructions: { implement: "Run the migrations before the tests." },
 
+  // GitHub's auto-merge, with this method, for a pull request that passes
+  // every gate. Off until \`factory bench\` shows the reviewer catches your
+  // known defects, and the repo allows auto-merge.
+  // autoMerge: "squash",
+
   // Names, models, limits and timeouts all have defaults.
   // names: { baseBranch: "main" },
   // limits: { parallel: 2, maxTurns: { implementer: 200 } },

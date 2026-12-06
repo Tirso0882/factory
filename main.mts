@@ -28,7 +28,8 @@
 //              splitting.
 //   CI         The host waits for the checks on the pushed commit. On a failure
 //              the implementer gets the failing log, up to `limits.maxCiFixes`
-//              times.
+//              times. Once it passes, with `autoMerge` set, the host turns on
+//              GitHub's auto-merge for a pull request that passes every gate.
 //
 // Past `limits.stopAtLimitUsage` of the subscription's limit, no ticket or
 // pull request starts, and those in flight finish.
@@ -36,8 +37,10 @@
 // A ticket or pull request carries `factory:in-progress` while a run works on
 // it, and loses it on every outcome.
 //
-// Nothing merges by itself: you merge the pull requests, and a later run picks
-// up what they unblock. A ticket the factory can't finish is relabelled
+// Nothing merges by itself unless the project sets `autoMerge`: you merge the
+// pull requests, and a later run picks up what they unblock. Even then, a pull
+// request that fails a gate, or that a review or an update sent back, waits
+// for you. A ticket the factory can't finish is relabelled
 // `ready-for-human` with a comment, so no run retries it.
 //
 // Worktrees branch from origin/main and the host pushes from refs, so the
@@ -64,6 +67,7 @@
 
 import { parseArgs } from "node:util"
 import { openSandbox, startServices, stopServices } from "./environment.mts"
+import { autoMergeSummary } from "./shared/auto-merge.mts"
 import { baseCheck } from "./shared/base-check.mts"
 import { diffSizeText } from "./shared/diff-size.mts"
 import { type ResolvedFactory, capParallel } from "./shared/factory.mts"
@@ -488,6 +492,11 @@ export const runFactory = async (
           )
           break
       }
+      const autoMerge =
+        outcome.status === "ready"
+          ? autoMergeSummary(number, outcome.autoMerge)
+          : undefined
+      if (autoMerge) console.log(`    ${autoMerge}`)
       if (outcome.largeDiff) {
         console.log(
           `    #${number} is large, ${diffSizeText(outcome.largeDiff)}: it may be worth splitting.`

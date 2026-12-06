@@ -116,6 +116,26 @@ describe("resolveFactory", () => {
     }
   })
 
+  it("leaves auto-merge off unless the config sets a merge method", () => {
+    assert.equal(resolveFactory({}, host).autoMerge, undefined)
+    for (const method of ["squash", "merge", "rebase"] as const) {
+      assert.equal(
+        resolveFactory({ autoMerge: method }, host).autoMerge,
+        method
+      )
+    }
+  })
+
+  it("refuses an auto-merge method GitHub doesn't have, naming the setting", () => {
+    const config = JSON.parse('{"autoMerge": "fast-forward"}') as Parameters<
+      typeof resolveFactory
+    >[0]
+    assert.throws(() => resolveFactory(config, host), {
+      message:
+        'autoMerge is how GitHub merges a pull request that passes every gate: "squash", "merge" or "rebase", got "fast-forward". Leave it out to merge by hand.',
+    })
+  })
+
   it("refuses a cap for a role the factory doesn't have", () => {
     assert.throws(
       () =>

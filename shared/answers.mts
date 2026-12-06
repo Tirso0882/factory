@@ -91,8 +91,20 @@ export const PULL_REQUEST_PROMPT = `Answer the host with the pull request as JSO
 const CONVENTIONAL_TITLE =
   /^(feat|fix|docs|test|refactor|perf|build|ci|chore|style)(\([\w./-]+\))?!?: \S/
 
-const FOOTER =
-  "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
+const BUILT_BY =
+  "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory)."
+const FOOTER = `${BUILT_BY} It merges nothing: review it as you would any pull request.`
+
+/** `body` ending with `line`, once the factory turned on auto-merge for it:
+ *  its footer no longer says the factory merges nothing. */
+export const autoMergedBody = (body: string, line: string) => {
+  // GitHub keeps a body edited on its site with Windows line endings.
+  const trimmed = body.replace(/\r\n/g, "\n").trim()
+  const text = trimmed.endsWith(FOOTER)
+    ? `${trimmed.slice(0, -FOOTER.length)}${BUILT_BY}`
+    : trimmed
+  return `${text}\n\n${line}`
+}
 
 const PERSON_HEADING = "## For a person to look at"
 const PERSON_HEADING_LINE = /^#{2,3}\s+For a person to look at\s*$/i
@@ -332,6 +344,44 @@ const withoutPassedChecks = (
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
+}
+
+/**
+ * The items under `body`'s "Not verified" headings that no check of
+ * `checks`, the ones CI passed, covers: each a criterion a person still has
+ * to check. A box ticked by the agent that wrote the body is only its word,
+ * so the host trusts only its own CI run. A fenced block's lines are text,
+ * not the pull request's sections.
+ */
+export const unverifiedItems = (
+  body: string,
+  issue: number,
+  checks: readonly PassedCheck[]
+) => {
+  const closing = closingLine(issue)
+  const items: string[] = []
+  let inSection = false
+  let fenced = false
+  // GitHub keeps a body edited on its site with Windows line endings.
+  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      fenced = !fenced
+      continue
+    }
+    if (fenced) continue
+    if (NOT_VERIFIED_HEADING.test(line)) {
+      inSection = true
+      continue
+    }
+    // Any heading, a rule (the footer's) or the closing line ends it.
+    if (/^#{1,6}\s|^---\s*$/.test(line) || closing.test(line)) {
+      inSection = false
+    }
+    if (inSection && ITEM.test(line) && !coveredByCi(line, checks)) {
+      items.push(line)
+    }
+  }
+  return items
 }
 
 /** The line a pull request past `limits.largeDiffLines` opens with. */

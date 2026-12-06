@@ -11,6 +11,7 @@ export type {
   Env,
   FactoryConfig,
   Limits,
+  MergeMethod,
   ModelChoice,
   Mount,
   Names,
