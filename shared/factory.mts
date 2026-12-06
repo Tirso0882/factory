@@ -234,7 +234,19 @@ export type FactoryConfig = {
   /** Guidance appended to a workflow's prompt. The factory's prompt stays:
    *  no project can replace it. */
   instructions?: Partial<Record<Workflow, string>>
+  /** How GitHub merges a ticket's pull request that passes every gate once
+   *  CI passes: the reviewer met every criterion, nothing is left under "Not
+   *  verified", no weakened check survived and the diff isn't large. The
+   *  factory turns on GitHub's auto-merge, so the repo's branch protection
+   *  stays the last gate; the repo must allow auto-merge. Off when unset:
+   *  every pull request waits for a person. */
+  autoMerge?: MergeMethod
 }
+
+/** How GitHub merges a pull request. */
+export type MergeMethod = "squash" | "merge" | "rebase"
+
+const MERGE_METHODS: readonly MergeMethod[] = ["squash", "merge", "rebase"]
 
 /** Facts about the machine and checkout the factory runs on. */
 export type Host = {
@@ -311,6 +323,9 @@ export type ResolvedFactory = {
   lockfiles: readonly string[]
   /** Where each agent's log goes. */
   logDir: string
+  /** How a pull request that passes every gate merges, if the project lets
+   *  the factory turn auto-merge on. */
+  autoMerge?: MergeMethod
 }
 
 // ---------------------------------------------------------------------------
@@ -915,6 +930,12 @@ export const resolveFactory = (
       `maxSlots must be a positive whole number, got ${maxSlots}.`
     )
   }
+  const { autoMerge } = config
+  if (autoMerge !== undefined && !MERGE_METHODS.includes(autoMerge)) {
+    throw new Error(
+      `autoMerge is how GitHub merges a pull request that passes every gate: "squash", "merge" or "rebase", got ${JSON.stringify(autoMerge)}. Leave it out to merge by hand.`
+    )
+  }
   // The toolchains, then the skills.
   const sources: Source[] = [
     ...(config.toolchains ?? []).map((t) => ({
@@ -963,6 +984,7 @@ export const resolveFactory = (
     ),
     lockfiles: lockfiles.map((l) => l.path),
     logDir: join(host.repoRoot, ".factory", "logs"),
+    ...(autoMerge === undefined ? {} : { autoMerge }),
   }
 }
 

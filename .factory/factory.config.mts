@@ -38,4 +38,7 @@ export default defineFactory({
 
   // Skills from ~/.claude/skills the agents may use.
   skills: ["pr"],
+
+  // No autoMerge: every pull request waits for a person until the bench
+  // shows the reviewer catches the known defects, and a person decides.
 })
