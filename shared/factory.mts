@@ -236,9 +236,10 @@ export type FactoryConfig = {
   instructions?: Partial<Record<Workflow, string>>
   /** How GitHub merges a ticket's pull request that passes every gate once
    *  CI passes: the reviewer met every criterion, nothing is left under "Not
-   *  verified", no weakened check survived and the diff isn't large. The
-   *  factory turns on GitHub's auto-merge, so the repo's branch protection
-   *  stays the last gate; the repo must allow auto-merge. Off when unset:
+   *  verified", no weakened check survived, the reviewer left no finding
+   *  unfixed and the diff isn't large. The factory turns on GitHub's
+   *  auto-merge, so the repo's branch protection stays the last gate; the
+   *  repo must allow auto-merge. Off when unset:
    *  every pull request waits for a person. */
   autoMerge?: MergeMethod
 }

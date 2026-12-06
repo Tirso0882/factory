@@ -47,7 +47,7 @@ const PASSING: Gates = {
 }
 
 const GATES_PASSED =
-  "Every gate passed: the reviewer met every acceptance criterion, nothing is left under Not verified, no weakened check survived and the diff isn't large. So the factory turned on auto-merge, and GitHub merges this once the branch's protection rules pass."
+  "Every gate passed: the reviewer met every acceptance criterion, nothing is left under Not verified, no weakened check survived, no finding was left unfixed and the diff isn't large. So the factory turned on auto-merge, and GitHub merges this once the branch's protection rules pass."
 
 describe("autoMergeFor", () => {
   it("leaves a pull request alone when the project doesn't turn auto-merge on", () => {
@@ -235,6 +235,54 @@ describe("autoMergeFor", () => {
     })
   })
 
+  it("holds a pull request whose reviewer left a finding unfixed", () => {
+    const report: ReviewReport = {
+      ...MET,
+      unfixed: [
+        { finding: "The route has no rate limit.", reason: "Out of scope." },
+      ],
+    }
+    assert.deepEqual(autoMergeFor("squash", PR, { ...PASSING, report }), {
+      status: "held",
+      gate: "1 finding left unfixed",
+    })
+  })
+
+  it("counts the findings the reviewer left unfixed", () => {
+    const report: ReviewReport = {
+      ...MET,
+      unfixed: [
+        { finding: "The route has no rate limit.", reason: "Out of scope." },
+        { finding: "The name reads oddly.", reason: "A judgement call." },
+      ],
+    }
+    assert.deepEqual(autoMergeFor("squash", PR, { ...PASSING, report }), {
+      status: "held",
+      gate: "2 findings left unfixed",
+    })
+  })
+
+  it("holds for a finding left unfixed after a weakened check and before a large diff", () => {
+    const report: ReviewReport = {
+      ...MET,
+      unfixed: [
+        { finding: "The route has no rate limit.", reason: "Out of scope." },
+      ],
+    }
+    const findings = [
+      { file: "a.test.mts", line: 3, text: "it.skip(", problem: "a skip" },
+    ]
+    const largeDiff = { lines: 900, files: 12 }
+    assert.deepEqual(
+      autoMergeFor("squash", PR, { ...PASSING, report, findings, largeDiff }),
+      { status: "held", gate: "1 weakened check" }
+    )
+    assert.deepEqual(
+      autoMergeFor("squash", PR, { ...PASSING, report, largeDiff }),
+      { status: "held", gate: "1 finding left unfixed" }
+    )
+  })
+
   it("holds a pull request whose diff is flagged as large", () => {
     const largeDiff = { lines: 900, files: 12 }
     assert.deepEqual(autoMergeFor("squash", PR, { ...PASSING, largeDiff }), {
@@ -271,6 +319,13 @@ describe("autoMergeSummary", () => {
         gate: "1 criterion not verifiable",
       }),
       "#42: left for you: 1 criterion not verifiable"
+    )
+  })
+
+  it("names a finding left unfixed as the gate that held a pull request", () => {
+    assert.equal(
+      autoMergeSummary(42, { status: "held", gate: "1 finding left unfixed" }),
+      "#42: left for you: 1 finding left unfixed"
     )
   })
 

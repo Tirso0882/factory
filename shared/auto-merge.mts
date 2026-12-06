@@ -47,7 +47,7 @@ export type AutoMergeOutcome =
 /** The line an auto-merged pull request's body ends with, so a person sees
  *  why it merged. */
 const GATES_PASSED =
-  "Every gate passed: the reviewer met every acceptance criterion, nothing is left under Not verified, no weakened check survived and the diff isn't large. So the factory turned on auto-merge, and GitHub merges this once the branch's protection rules pass."
+  "Every gate passed: the reviewer met every acceptance criterion, nothing is left under Not verified, no weakened check survived, no finding was left unfixed and the diff isn't large. So the factory turned on auto-merge, and GitHub merges this once the branch's protection rules pass."
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`
@@ -83,6 +83,10 @@ const firstHeldGate = (report: ReviewReport, gates: Gates) => {
   }
   if (gates.findings.length > 0) {
     return counted(gates.findings.length, "weakened check", "weakened checks")
+  }
+  // The pull request lists them for a person, as it does a weakened check.
+  if (report.unfixed.length > 0) {
+    return `${counted(report.unfixed.length, "finding", "findings")} left unfixed`
   }
   if (gates.largeDiff) return `a large diff, ${diffSizeText(gates.largeDiff)}`
   return undefined
