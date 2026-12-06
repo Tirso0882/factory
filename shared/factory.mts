@@ -228,8 +228,8 @@ export type FactoryConfig = {
    *  writes the pull request with `pr` when it's listed, and the factory's
    *  own template when not. */
   skills?: readonly string[]
-  /** The project's coding standards, a file in `.factory/`. The reviewer
-   *  holds each branch to it. */
+  /** The project's coding standards, a file in `.factory/`. The agents that
+   *  write code follow it, and the reviewer holds each branch to it. */
   standards?: string
   /** Guidance appended to a workflow's prompt. The factory's prompt stays:
    *  no project can replace it. */
@@ -270,7 +270,7 @@ export type ResolvedNames = Names & { baseRef: string }
 /** The project's text in each workflow's prompt, by placeholder. */
 export type ResolvedPrompts = {
   plan: { INSTRUCTIONS: string }
-  implement: { INSTRUCTIONS: string; CHECKS: string }
+  implement: { INSTRUCTIONS: string; CHECKS: string; CODING_STANDARDS: string }
   review: {
     INSTRUCTIONS: string
     CHECKS: string
@@ -278,7 +278,11 @@ export type ResolvedPrompts = {
     LOCKFILES: string
     LOCKFILE_EXCLUDES: string
   }
-  addressReview: { INSTRUCTIONS: string; CHECKS: string }
+  addressReview: {
+    INSTRUCTIONS: string
+    CHECKS: string
+    CODING_STANDARDS: string
+  }
   updateBranch: { INSTRUCTIONS: string; CHECKS: string; LOCKFILES: string }
   publish: { INSTRUCTIONS: string; PULL_REQUEST_GUIDE: string }
 }
@@ -742,7 +746,8 @@ const resolveSandbox = (
 const NO_STANDARDS =
   "The project has no coding standards file. Hold the diff to the conventions of the code around it, and to what `AGENTS.md` or `CLAUDE.md` says."
 
-/** The project's standards file in `.factory/`, for the reviewer. */
+/** The project's standards file in `.factory/`, for every agent that writes
+ *  code and for the reviewer, who holds the branch to it. */
 const readStandards = (file: string | undefined, host: Host) => {
   if (file === undefined) return NO_STANDARDS
   const path = join(host.repoRoot, ".factory", file)
@@ -810,17 +815,24 @@ const resolvePrompts = (
     INSTRUCTIONS: instructionsText(instructions[workflow]),
   })
   const CHECKS = checksPrompt({ checks })
+  // The agents that write the code read the rules the reviewer holds it to,
+  // so the reviewer's turns go to the spec, not to rework.
+  const CODING_STANDARDS = readStandards(config.standards, host)
   return {
     plan: instructionsArg("plan"),
-    implement: { ...instructionsArg("implement"), CHECKS },
+    implement: { ...instructionsArg("implement"), CHECKS, CODING_STANDARDS },
     review: {
       ...instructionsArg("review"),
       CHECKS,
-      CODING_STANDARDS: readStandards(config.standards, host),
+      CODING_STANDARDS,
       LOCKFILES: reviewLockfiles(lockfiles, baseRef),
       LOCKFILE_EXCLUDES: lockfiles.map((l) => `':!${l.path}'`).join(" "),
     },
-    addressReview: { ...instructionsArg("addressReview"), CHECKS },
+    addressReview: {
+      ...instructionsArg("addressReview"),
+      CHECKS,
+      CODING_STANDARDS,
+    },
     updateBranch: {
       ...instructionsArg("updateBranch"),
       CHECKS,

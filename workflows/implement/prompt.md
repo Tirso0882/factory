@@ -58,6 +58,16 @@ Build it in vertical slices, test first. A slice is one behaviour the issue asks
 
 Test behaviour through public interfaces, at the seams the code already has or the issue proposes: the tests next to the code show their shape. A behaviour with no such seam is tested at the next public interface up, rather than through a function extracted only to be tested.
 
+# STANDARDS
+
+The reviewer holds the branch to the project's coding standards. Write to them from the first commit:
+
+<coding-standards>
+
+{{CODING_STANDARDS}}
+
+</coding-standards>
+
 # CHECKS
 
 These are the project's checks. The sandbox is set up to run all of them.

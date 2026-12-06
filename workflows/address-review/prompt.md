@@ -67,6 +67,14 @@ For each piece of feedback:
 - **It's wrong, or out of the issue's scope, or contradicts an ADR:** don't change the code. Reply and say why, plainly, naming the ADR or the issue's text.
 - **It's stale:** the branch already does it. Say so in one line, or leave it.
 
+Every change you make meets the project's coding standards, the ones the branch was reviewed against:
+
+<coding-standards>
+
+{{CODING_STANDARDS}}
+
+</coding-standards>
+
 Your replies are posted publicly on the pull request, as the factory. Write them for the maintainer, keep them short, and keep secrets and environment details out of them.
 
 # CHECKS

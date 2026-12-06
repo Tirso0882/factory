@@ -11,7 +11,7 @@
 A CLI that builds your GitHub issues into pull requests while you're away:
 
 1. You write an issue and label it `ready-for-agent`.
-2. You run `factory` in the repo. Each ticket gets its own sandbox and branch, where an agent builds it and a second agent reviews it against your coding standards.
+2. You run `factory` in the repo. Each ticket gets its own sandbox and branch, where an agent builds it to your coding standards and a second agent reviews it against them and the issue.
 3. You get a pull request with green CI. You review it, and the factory addresses your comments when you hand it back.
 
 Nothing merges by itself. A ticket the factory can't finish goes to `ready-for-human` with a comment saying why.
@@ -101,7 +101,7 @@ export default defineFactory({
     { name: "lint", command: "pnpm lint" },
     { name: "test", command: "pnpm test", slow: true },
   ],
-  standards: "standards.md", // what the reviewer holds each branch to
+  standards: "standards.md", // what the agents write to and the reviewer checks
   skills: ["pr"], // from ~/.claude/skills
 })
 ```

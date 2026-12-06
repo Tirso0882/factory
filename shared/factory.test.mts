@@ -859,6 +859,23 @@ describe("the prompts' project text", () => {
     )
     assert.equal(prompts.review.CODING_STANDARDS, "# Standards\n\nNo `any`.")
   })
+
+  it("gives every agent that writes code the standards the reviewer holds it to", () => {
+    const { prompts } = resolveFactory(
+      { standards: "CODING_STANDARDS.md" },
+      fakeHost({
+        contents: {
+          "/repo/.factory/CODING_STANDARDS.md": "# Standards\n\nNo `any`.",
+        },
+      })
+    )
+    assert.equal(prompts.implement.CODING_STANDARDS, "# Standards\n\nNo `any`.")
+    assert.equal(
+      prompts.addressReview.CODING_STANDARDS,
+      "# Standards\n\nNo `any`."
+    )
+  })
+
   it("tells the reviewer to follow the code around it when no standards are set", () => {
     const { prompts } = resolveFactory({}, host)
     assert.match(prompts.review.CODING_STANDARDS, /no coding standards file/)
