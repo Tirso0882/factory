@@ -49,7 +49,7 @@ Brief it with the coding standards below, word for word, and tell it to read the
 
 ## Their findings
 
-Wait for both, and check each finding against the code before you act on it. Fix each real one test first, as you do your own: a test that fails on the finding, then the fix, in one commit. Then carry on with your own review below; their findings don't replace it. In your report, list each of their findings and what you did with it: fixed (name the test), or not, and report why not, such as a finding that's wrong or one the issue doesn't ask for.
+Wait for both, and check each finding against the code before you act on it. Fix each real one test first, as you do your own: a test that fails on the finding, then the fix, in one commit. Then carry on with your own review below; their findings don't replace it. In your report, list each of their findings and what you did with it: fixed (name the test), or not, and report why not, such as a finding that's wrong or one the issue doesn't ask for. FIX AND CHECK says which findings you fix.
 
 # 1. SPEC
 
@@ -81,6 +81,10 @@ Keep the behaviour exactly as the spec wants it. Simplify where it's clearer, bu
 
 # FIX AND CHECK
 
+A finding that describes wrong output, or text, data or behaviour the code can lose, is a defect: fix it, test first, with a test that fails on it, then the fix. That holds for every such finding, yours or a subagent's, however small. Never leave it as a note: nothing acts on a note, and the defect ships.
+
+Leave a finding unfixed only on purpose: a judgement call the maintainer should make, or a change out of the issue's scope. Put each one in your report's `unfixed` list, with one line on why. The host lists them under "For a person to look at" in the pull request, so never keep one only in your report's notes.
+
 Make each fix a commit in the repo's style: `type(scope): subject (#{{ISSUE_NUMBER}})`, usually `refactor`, `test` or `fix`.
 
 The project's checks:
@@ -93,6 +97,6 @@ Every turn after a command carries its output. Filter long output to what you ne
 
 # REPORT
 
-When you're done, output <promise>COMPLETE</promise>, even if a check you ran still fails or a criterion is missing: say so in your report. The host then asks for your report: each acceptance criterion and its status, what you changed and why, and anything a person should look at.
+When you're done, output <promise>COMPLETE</promise>, even if a check you ran still fails or a criterion is missing: say so in your report. The host then asks for your report: each acceptance criterion and its status, what you changed and why, what you left unfixed, and why, and anything else a person should look at.
 
 {{INSTRUCTIONS}}

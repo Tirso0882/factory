@@ -56,4 +56,21 @@ describe("the review prompt", () => {
     assert.match(subagents, /test first/u)
     assert.match(subagents, /report why/u)
   })
+
+  it("has the reviewer fix every finding of wrong behaviour test first, not leave it as a note", () => {
+    const fix = section("# FIX AND CHECK")
+    assert.match(fix, /wrong output/u)
+    assert.match(fix, /can lose/u)
+    assert.match(fix, /is a defect: fix it, test first/u)
+    assert.match(fix, /never leave it as a note/iu)
+  })
+
+  it("has the reviewer report what it leaves unfixed on purpose, each with why, for the pull request", () => {
+    const fix = section("# FIX AND CHECK")
+    assert.match(fix, /judgement call/u)
+    assert.match(fix, /out of the issue's scope/u)
+    assert.match(fix, /`unfixed`/u)
+    assert.match(fix, /For a person to look at/u)
+    assert.match(section("# REPORT"), /what you left unfixed, and why/u)
+  })
 })

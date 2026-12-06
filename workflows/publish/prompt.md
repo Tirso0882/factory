@@ -47,6 +47,7 @@ Closes #{{ISSUE_NUMBER}}
 - Take the **Not verified** list from the `Not verified:` lines in the commit bodies and from your report. Leave the section out only if every criterion was verified.
 - When a check CI runs covers an item, name the check in code, as it is called in the CI workflow, followed by "check", "job" or "suite", such as "the `e2e` job": once CI passes, the factory ticks the item. It ticks nothing else.
 - A check that passed in `<check-results>` is verified, whatever your report or a commit says: the host's run wins. Don't list it under **Not verified**. When they disagree, for example your own run of the check failed in the sandbox, say so in one line beside the host's result where you quote it for the "after", not under **Not verified**: the host drops any item there that names a check that passed.
+- Don't list the findings your report left unfixed: the host adds them under "For a person to look at" itself.
 - Use the repo's domain language: the glossary `AGENTS.md` or `CLAUDE.md` points to, if there is one.
 - Keep it short. The maintainer reads the diff too.
 
