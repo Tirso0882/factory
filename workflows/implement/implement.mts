@@ -8,6 +8,7 @@ import type { Sandbox } from "@ai-hero/sandcastle"
 import {
   DONE_OR_BLOCKED,
   DONE_OR_BLOCKED_PROMPT,
+  type ReviewReport,
   listFindings,
   noteCiPassed,
 } from "../../shared/answers.mts"
@@ -15,7 +16,12 @@ import {
   untilCiPasses as untilCiAndScanPass,
   untilChecksPass,
 } from "../../shared/checks.mts"
+import {
+  type AutoMergeOutcome,
+  autoMergeFor,
+} from "../../shared/auto-merge.mts"
 import { type PassedCheck, waitForChecks } from "../../shared/ci.mts"
+import type { DiffSize } from "../../shared/diff-size.mts"
 import { agentFor } from "../../shared/agents.mts"
 import type { ResolvedFactory } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
@@ -123,7 +129,10 @@ export const untilSandboxChecksPass = async (
  * weakens beyond the `known` ones. On a failure or a new finding the
  * implementer gets them, up to `limits.maxCiFixes` times, and the host pushes
  * each fix. Then pull request `pullRequest` lists the branch's findings, and
- * notes the commit CI passed on and its checks.
+ * notes the commit CI passed on and its checks. With `gates`, the reviewer's
+ * report and the branch's size from a ticket's run, it turns on auto-merge
+ * when the project's `autoMerge` asks for it and every gate holds; a pull
+ * request sent back through a review has none, and stays a person's call.
  */
 export const untilCiPasses = async (
   factory: ResolvedFactory,
@@ -131,8 +140,9 @@ export const untilCiPasses = async (
   ticket: Ticket,
   pullRequest: string,
   known: readonly Finding[],
-  signal: AbortSignal
-) => {
+  signal: AbortSignal,
+  gates?: { report: ReviewReport; largeDiff: DiffSize | undefined }
+): Promise<AutoMergeOutcome> => {
   const { maxCiFixes, ciFixIterations } = factory.limits
   // The commit CI last passed on, and its checks, for the pull request.
   let passed: { sha: string; checks: PassedCheck[] } | undefined
@@ -158,8 +168,15 @@ export const untilCiPasses = async (
     }
   )
   // The list and the note only inform a person: CI passed, so a failure to
-  // edit them doesn't fail the ticket. The body is read right before the
-  // edit, so a person's edits to it survive.
+  // edit them doesn't fail the ticket, but it leaves the pull request for a
+  // person. The body is read right before the edit, so a person's edits to it
+  // survive.
+  const label = `#${ticket.number}`
+  const autoMerge = factory.autoMerge
+  let outcome: AutoMergeOutcome =
+    autoMerge && gates
+      ? { status: "held", gate: "couldn't read its body" }
+      : { status: "off" }
   try {
     const { body } = ghJson<{ body: string }>(
       "pr",
@@ -174,6 +191,26 @@ export const untilCiPasses = async (
     if (passed) {
       listed = noteCiPassed(listed, ticket.number, passed.sha, passed.checks)
     }
+    const step = autoMergeFor(autoMerge, pullRequest, {
+      issue: ticket.number,
+      report: gates?.report,
+      body: listed,
+      findings,
+      largeDiff: gates?.largeDiff,
+    })
+    if (step.status !== "merge") outcome = step
+    else {
+      try {
+        host("gh", [...step.command, "--repo", REPO])
+        listed = step.body
+        outcome = { status: "on", method: step.method }
+      } catch (error) {
+        outcome = {
+          status: "held",
+          gate: `couldn't turn on auto-merge: ${String(error).split("\n")[0]}`,
+        }
+      }
+    }
     if (listed !== body.trim()) {
       host(
         "gh",
@@ -183,7 +220,8 @@ export const untilCiPasses = async (
     }
   } catch (error) {
     console.warn(
-      `  #${ticket.number}: couldn't update ${pullRequest}'s body: ${String(error).split("\n")[0]}`
+      `  ${label}: couldn't update ${pullRequest}'s body: ${String(error).split("\n")[0]}`
     )
   }
+  return outcome
 }

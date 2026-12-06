@@ -334,6 +334,39 @@ const withoutPassedChecks = (
     .trim()
 }
 
+/** A ticked task list item: CI covered it, or a person checked it. */
+const TICKED = /^(?:[-*+]|\d+[.)])\s+\[[xX]\]\s/
+
+/**
+ * The items under `body`'s "Not verified" headings that nobody ticked: each a
+ * criterion a person still has to check. A fenced block's lines are text, not
+ * the pull request's sections.
+ */
+export const unverifiedItems = (body: string, issue: number) => {
+  const closing = closingLine(issue)
+  const items: string[] = []
+  let inSection = false
+  let fenced = false
+  // GitHub keeps a body edited on its site with Windows line endings.
+  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      fenced = !fenced
+      continue
+    }
+    if (fenced) continue
+    if (NOT_VERIFIED_HEADING.test(line)) {
+      inSection = true
+      continue
+    }
+    // Any heading, a rule (the footer's) or the closing line ends it.
+    if (/^#{1,6}\s|^---\s*$/.test(line) || closing.test(line)) {
+      inSection = false
+    }
+    if (inSection && ITEM.test(line) && !TICKED.test(line)) items.push(line)
+  }
+  return items
+}
+
 /** The line a pull request past `limits.largeDiffLines` opens with. */
 const largeDiffNote = (size: DiffSize) =>
   `> [!NOTE]\n> This pull request is large: ${diffSizeText(size)}. It may be worth splitting.`

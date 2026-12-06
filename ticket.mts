@@ -4,6 +4,7 @@
 // whose CI passes, or with the ticket handed to a person.
 
 import { openSandbox, setUpSandbox } from "./environment.mts"
+import type { AutoMergeOutcome } from "./shared/auto-merge.mts"
 import { type DiffSize, diffSizeText } from "./shared/diff-size.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
 import { SandboxSetupError } from "./shared/setup.mts"
@@ -79,7 +80,7 @@ const buildTicket = async (
   slot: number,
   signal: AbortSignal,
   progress: Progress
-): Promise<string> => {
+): Promise<{ pullRequest: string; autoMerge: AutoMergeOutcome }> => {
   discardWorktree(ticket.branch, ticket.number)
   // Where GitHub has the branch now, so no push overwrites what a person
   // pushes to it during the run.
@@ -101,7 +102,7 @@ const buildTicket = async (
     }
     await untilSandboxChecksPass(factory, box, ticket, signal)
 
-    const { session: reviewerSession } = await review(
+    const { report, session: reviewerSession } = await review(
       factory,
       box,
       ticket,
@@ -129,8 +130,16 @@ const buildTicket = async (
     )
     progress.pullRequest = pullRequest
 
-    await untilCiPasses(factory, box, ticket, pullRequest, findings, signal)
-    return pullRequest
+    const autoMerge = await untilCiPasses(
+      factory,
+      box,
+      ticket,
+      pullRequest,
+      findings,
+      signal,
+      { report, largeDiff: progress.largeDiff }
+    )
+    return { pullRequest, autoMerge }
   } catch (error) {
     keepWorkInProgress(box.worktreePath, ticket)
     await keepTranscripts(
@@ -149,9 +158,10 @@ const buildTicket = async (
 type Progress = { pullRequest?: string; largeDiff?: DiffSize }
 
 /** How a ticket ended. `largeDiff` is its branch's size, when past
- *  `limits.largeDiffLines`, for the run's summary. */
+ *  `limits.largeDiffLines`, for the run's summary, and `autoMerge` whether
+ *  its pull request auto-merges or which gate held it. */
 export type Outcome = (
-  | { status: "ready"; pullRequest: string }
+  | { status: "ready"; pullRequest: string; autoMerge: AutoMergeOutcome }
   | { status: "handed-off"; reason: string }
   | { status: "interrupted"; reason: string }
 ) & { largeDiff?: DiffSize }
@@ -205,14 +215,8 @@ export const runTicket = async (
   const progress: Progress = {}
   try {
     markInProgress(factory.names, ticket.number)
-    const pullRequest = await buildTicket(
-      factory,
-      ticket,
-      slot,
-      signal,
-      progress
-    )
-    return { status: "ready", pullRequest, largeDiff: progress.largeDiff }
+    const built = await buildTicket(factory, ticket, slot, signal, progress)
+    return { status: "ready", ...built, largeDiff: progress.largeDiff }
   } catch (error) {
     console.error(`  ✗ #${ticket.number} (${ticket.branch}):`, error)
     const outcome = {
