@@ -39,6 +39,13 @@ If you stopped as BLOCKED says, with your one-paragraph explanation for the main
 
 <answer>{"status": "blocked", "reason": "The issue asks for X, but ADR 0010 says Y."}</answer>`
 
+/** A string on one line, as the host prints it: a line break in a model's
+ *  text could start a section of its own in a pull request's body. */
+const oneLine = z
+  .string()
+  .transform((text) => text.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1))
+
 const reviewReport = z.object({
   criteria: z.array(
     z.object({
@@ -56,8 +63,8 @@ const reviewReport = z.object({
   unfixed: z
     .array(
       z.object({
-        finding: z.string().trim().min(1),
-        reason: z.string().trim().min(1),
+        finding: oneLine,
+        reason: oneLine,
       })
     )
     .default([]),
@@ -81,7 +88,7 @@ export const REVIEW_PROMPT = `Answer the host with your report as JSON in a <rev
 
 - \`criteria\`: every acceptance criterion of the issue, as the issue words it, with its \`status\`: "met", "not-verifiable" (it needs Docker, a browser, a model or a service the project doesn't start for the sandbox) or "missing". For a met criterion, \`test\` names the test that proves it.
 - \`changes\`: what you changed on the branch, and why, one line each.
-- \`unfixed\`: each finding you left unfixed on purpose, a judgement call or out of the issue's scope, with its \`reason\` in one line. The host lists them in the pull request for a person. A defect, wrong output or something the code can lose, isn't one: you fix it.
+- \`unfixed\`: each finding you left unfixed on purpose, a judgement call or out of the issue's scope, with its \`reason\` in one line. The host lists them in the pull request for a person. Never a defect in what the issue asks for: fix that instead.
 - \`notes\`: anything else a person should look at, one line each. Never a finding: that's fixed, or in \`unfixed\`.
 
 <review>{"criteria": [{"criterion": "An order stores its total", "status": "met", "test": "test_an_order_stores_its_total"}, {"criterion": "Checked by hand in the running app", "status": "not-verifiable"}], "changes": ["Renamed data to invoice in the route, per the glossary."], "unfixed": [{"finding": "The invoice route has no rate limit.", "reason": "Out of the issue's scope."}], "notes": []}</review>`

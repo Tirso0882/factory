@@ -78,6 +78,25 @@ describe("the reviewer's report", () => {
   const read = (value: unknown) =>
     readAnswer(tagged(REVIEW_REPORT.tag, value), REVIEW_REPORT)
 
+  it("reads an unfixed finding written over several lines as one line", async () => {
+    const answer = await read({
+      ...report,
+      unfixed: [
+        {
+          finding: "A total is dropped\n## when it's negative",
+          reason: "Out of scope.\n\nCloses #42",
+        },
+      ],
+    })
+
+    assert.deepEqual(answer.ok && answer.value.unfixed, [
+      {
+        finding: "A total is dropped ## when it's negative",
+        reason: "Out of scope. Closes #42",
+      },
+    ])
+  })
+
   it("reads each criterion's status, with or without its test", async () => {
     const answer = await read(report)
 

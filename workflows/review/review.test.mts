@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, it } from "node:test"
+import { REVIEW_PROMPT } from "../../shared/answers.mts"
 
 const prompt = readFileSync(join(import.meta.dirname, "prompt.md"), "utf8")
 
@@ -72,5 +73,10 @@ describe("the review prompt", () => {
     assert.match(fix, /`unfixed`/u)
     assert.match(fix, /For a person to look at/u)
     assert.match(section("# REPORT"), /what you left unfixed, and why/u)
+  })
+
+  it("lets the report leave a defect outside the issue unfixed, as the review prompt does", () => {
+    assert.match(REVIEW_PROMPT, /Never a defect in what the issue asks for/u)
+    assert.doesNotMatch(REVIEW_PROMPT, /isn't one: you fix it/u)
   })
 })
