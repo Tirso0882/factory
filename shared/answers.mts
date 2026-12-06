@@ -128,12 +128,15 @@ const FINDINGS_INTRO =
 const UNFIXED_INTRO = "The reviewer left these findings unfixed:"
 
 /** Each finding left unfixed as a list item, on one line: a line break in a
- *  model's text could start a section of its own. */
+ *  model's text could start a section of its own. A finding ends as a
+ *  sentence before its reason, keeping a question mark or ellipsis it has. */
 const unfixedList = (unfixed: readonly UnfixedFinding[]) =>
   unfixed
     .map(({ finding, reason }) => {
       const line = (text: string) => text.replace(/\s+/g, " ").trim()
-      return `- ${line(finding).replace(/[.;:,]+$/, "")}. Why: ${line(reason)}`
+      const said = line(finding).replace(/[;:,]+$/, "")
+      const sentence = /[.?!…]$/.test(said) ? said : `${said}.`
+      return `- ${sentence} Why: ${line(reason)}`
     })
     .join("\n")
 

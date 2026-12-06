@@ -288,6 +288,41 @@ describe("the reviewer's pull request", () => {
     )
   })
 
+  it("ends a finding left unfixed with its own question mark, exclamation mark or ellipsis, not a second stop", () => {
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [],
+      undefined,
+      [],
+      [
+        { finding: "Should the cart round the total?", reason: "a guess" },
+        { finding: "The retry never stops!", reason: "a guess" },
+        { finding: "The cart rounds each line, and...", reason: "a guess" },
+        { finding: "The cart rounds each line…", reason: "a guess" },
+        { finding: "The cart rounds each line;", reason: "a guess" },
+      ]
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The reviewer left these findings unfixed:",
+        [
+          "- Should the cart round the total? Why: a guess",
+          "- The retry never stops! Why: a guess",
+          "- The cart rounds each line, and... Why: a guess",
+          "- The cart rounds each line… Why: a guess",
+          "- The cart rounds each line. Why: a guess",
+        ].join("\n"),
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
   it("keeps a finding left unfixed on one line, so it can't start a section of its own", () => {
     const pr = finishPullRequest(
       42,
