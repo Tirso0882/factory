@@ -33,8 +33,17 @@ const BODY = [
   "Built by factory.",
 ].join("\n")
 
+/** The checks CI passed on the branch's head. */
+const CHECKS = [{ name: "e2e", url: "https://ci/1" }]
+
 /** Every gate holds. */
-const PASSING: Gates = { issue: 42, report: MET, body: BODY, findings: [] }
+const PASSING: Gates = {
+  issue: 42,
+  report: MET,
+  body: BODY,
+  checks: CHECKS,
+  findings: [],
+}
 
 const GATES_PASSED =
   "Every gate passed: the reviewer met every acceptance criterion, nothing is left under Not verified, no weakened check survived and the diff isn't large. So the factory turned on auto-merge, and GitHub merges this once the branch's protection rules pass."
@@ -138,6 +147,17 @@ describe("autoMergeFor", () => {
       )
     })
 
+    it("holds a pull request whose writer ticked an item no check CI ran covers", () => {
+      const body = withSection(
+        "- [x] Checked by hand in the running app",
+        "- [x] The `migrate` job passes"
+      )
+      assert.deepEqual(autoMergeFor("squash", PR, { ...PASSING, body }), {
+        status: "held",
+        gate: "2 Not verified items",
+      })
+    })
+
     it("reads no item outside the section, nor the words in other text", () => {
       const body = BODY.replace(
         "It stores the total.",
@@ -204,6 +224,7 @@ describe("autoMergeFor", () => {
       issue: 42,
       report,
       body: BODY,
+      checks: CHECKS,
       findings: [{ file: "x.test.mts", problem: "a deleted test file" }],
       largeDiff: { lines: 900, files: 12 },
     })

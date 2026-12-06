@@ -195,6 +195,7 @@ export const untilCiPasses = async (
       issue: ticket.number,
       report: gates?.report,
       body: listed,
+      checks: passed?.checks ?? [],
       findings,
       largeDiff: gates?.largeDiff,
     })

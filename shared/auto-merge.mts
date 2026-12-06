@@ -5,6 +5,7 @@
 // body (workflows/implement/implement.mts).
 
 import { type ReviewReport, unverifiedItems } from "./answers.mts"
+import type { PassedCheck } from "./ci.mts"
 import { type DiffSize, diffSizeText } from "./diff-size.mts"
 import type { MergeMethod } from "./factory.mts"
 import type { Finding } from "./weakened-checks.mts"
@@ -17,6 +18,9 @@ export type Gates = {
   report: ReviewReport | undefined
   /** The pull request's body as it stands, CI's note and ticks in it. */
   body: string
+  /** The checks CI passed on the branch's head: the only evidence that
+   *  covers a Not verified item. */
+  checks: readonly PassedCheck[]
   /** The weakened checks that survived, the ones the pull request lists. */
   findings: readonly Finding[]
   /** The branch's size, when past `limits.largeDiffLines`. */
@@ -65,7 +69,11 @@ const reviewGate = ({ criteria }: ReviewReport) => {
 const firstHeldGate = (report: ReviewReport, gates: Gates) => {
   const review = reviewGate(report)
   if (review) return review
-  const unverified = unverifiedItems(gates.body, gates.issue).length
+  const unverified = unverifiedItems(
+    gates.body,
+    gates.issue,
+    gates.checks
+  ).length
   if (unverified > 0) {
     return counted(unverified, "Not verified item", "Not verified items")
   }

@@ -334,15 +334,18 @@ const withoutPassedChecks = (
     .trim()
 }
 
-/** A ticked task list item: CI covered it, or a person checked it. */
-const TICKED = /^(?:[-*+]|\d+[.)])\s+\[[xX]\]\s/
-
 /**
- * The items under `body`'s "Not verified" headings that nobody ticked: each a
- * criterion a person still has to check. A fenced block's lines are text, not
- * the pull request's sections.
+ * The items under `body`'s "Not verified" headings that no check of
+ * `checks`, the ones CI passed, covers: each a criterion a person still has
+ * to check. A box ticked by the agent that wrote the body is only its word,
+ * so the host trusts only its own CI run. A fenced block's lines are text,
+ * not the pull request's sections.
  */
-export const unverifiedItems = (body: string, issue: number) => {
+export const unverifiedItems = (
+  body: string,
+  issue: number,
+  checks: readonly PassedCheck[]
+) => {
   const closing = closingLine(issue)
   const items: string[] = []
   let inSection = false
@@ -362,7 +365,9 @@ export const unverifiedItems = (body: string, issue: number) => {
     if (/^#{1,6}\s|^---\s*$/.test(line) || closing.test(line)) {
       inSection = false
     }
-    if (inSection && ITEM.test(line) && !TICKED.test(line)) items.push(line)
+    if (inSection && ITEM.test(line) && !coveredByCi(line, checks)) {
+      items.push(line)
+    }
   }
   return items
 }
