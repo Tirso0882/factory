@@ -29,6 +29,10 @@ describe("the review prompt", () => {
     )
   })
 
+  it("leaves the subagents on the factory's subagent model, which a model named in the call would override", () => {
+    assert.match(section("# FRESH EYES"), /leave its `model` unset/iu)
+  })
+
   it("briefs the spec subagent with the issue and the diff, for missing, partial, extra or misbuilt criteria", () => {
     const brief = section("## Spec subagent")
     assert.match(brief, /Brief it with the issue above/u)
