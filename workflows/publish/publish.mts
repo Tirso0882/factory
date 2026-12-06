@@ -6,6 +6,7 @@ import type { Sandbox } from "@ai-hero/sandcastle"
 import {
   PULL_REQUEST_DRAFT,
   PULL_REQUEST_PROMPT,
+  type ReviewReport,
   finishPullRequest,
 } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
@@ -70,7 +71,8 @@ export const writePullRequest = async (
  * the weakened checks the fix attempts left, for the pull request to list.
  * `largeDiff`, the branch's size when it's past `limits.largeDiffLines`,
  * opens the pull request's body. A check that passed in `results` is no
- * "Not verified" item, whatever an agent says.
+ * "Not verified" item, whatever an agent says. `unfixed`, the findings the
+ * reviewer's report left unfixed, go in its section for a person.
  */
 export const publish = async (
   factory: ResolvedFactory,
@@ -81,6 +83,7 @@ export const publish = async (
   onGitHub: string,
   findings: readonly Finding[],
   largeDiff: DiffSize | undefined,
+  unfixed: ReviewReport["unfixed"],
   signal: AbortSignal
 ) => {
   const label = `#${ticket.number}`
@@ -97,7 +100,8 @@ export const publish = async (
     draft,
     findings,
     largeDiff,
-    passedChecks(factory.checks, results)
+    passedChecks(factory.checks, results),
+    unfixed
   )
   if (!titleIsConventional) {
     console.warn(

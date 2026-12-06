@@ -131,6 +131,7 @@ const buildTicket = async (
       onGitHub,
       findings,
       progress.largeDiff,
+      report.unfixed,
       signal
     )
     progress.pullRequest = pullRequest

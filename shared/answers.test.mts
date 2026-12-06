@@ -488,6 +488,87 @@ describe("the reviewer's pull request", () => {
   })
 })
 
+describe("the findings the reviewer left unfixed", () => {
+  const UNFIXED = [
+    {
+      finding:
+        "An item naming a passed check and something else is dropped whole.",
+      reason: "Splitting items is out of the issue's scope.",
+    },
+  ]
+  const IGNORE = {
+    file: "src/a.ts",
+    line: 3,
+    text: "// @ts-ignore",
+    problem: "a @ts-ignore with no comment saying why",
+  }
+
+  it("lists each one, with why, for a person to look at, after the writer's notes and before the weakened checks", () => {
+    const pr = finishPullRequest(
+      42,
+      {
+        title: "fix(backend): x",
+        body: "It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.",
+      },
+      [IGNORE],
+      undefined,
+      [],
+      UNFIXED
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "The reviewer left these findings unfixed:",
+        "- An item naming a passed check and something else is dropped whole. Why: Splitting items is out of the issue's scope.",
+        "The branch weakens these checks, and the fix attempts left them:",
+        "- src/a.ts:3: a @ts-ignore with no comment saying why: `// @ts-ignore`",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("leaves the body as it was when the reviewer left none", () => {
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [],
+      undefined,
+      [],
+      []
+    )
+
+    assert.equal(pr.body, ["It fixes it.", "Closes #42", FOOTER].join("\n\n"))
+  })
+
+  it("keeps them when the host lists the weakened checks again", () => {
+    const { body } = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [IGNORE],
+      undefined,
+      [],
+      UNFIXED
+    )
+
+    assert.equal(
+      listFindings(body, 42, []),
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The reviewer left these findings unfixed:",
+        "- An item naming a passed check and something else is dropped whole. Why: Splitting items is out of the issue's scope.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+})
+
 describe("listing the weakened checks on an open pull request", () => {
   const TEST = { file: "src/cart.test.ts", problem: "a deleted test file" }
   const IGNORE = {
