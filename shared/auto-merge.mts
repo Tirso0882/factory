@@ -4,7 +4,11 @@
 // the project's `autoMerge`. Pure: the host runs the command and edits the
 // body (workflows/implement/implement.mts).
 
-import { type ReviewReport, unverifiedItems } from "./answers.mts"
+import {
+  type ReviewReport,
+  autoMergedBody,
+  unverifiedItems,
+} from "./answers.mts"
 import type { PassedCheck } from "./ci.mts"
 import { type DiffSize, diffSizeText } from "./diff-size.mts"
 import type { MergeMethod } from "./factory.mts"
@@ -104,7 +108,7 @@ export const autoMergeFor = (
     method,
     // `--auto` leaves the merge to GitHub, once branch protection passes.
     command: ["pr", "merge", pullRequest, "--auto", `--${method}`],
-    body: `${gates.body.trim()}\n\n${GATES_PASSED}`,
+    body: autoMergedBody(gates.body, GATES_PASSED),
   }
 }
 

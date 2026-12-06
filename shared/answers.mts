@@ -91,8 +91,20 @@ export const PULL_REQUEST_PROMPT = `Answer the host with the pull request as JSO
 const CONVENTIONAL_TITLE =
   /^(feat|fix|docs|test|refactor|perf|build|ci|chore|style)(\([\w./-]+\))?!?: \S/
 
-const FOOTER =
-  "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request."
+const BUILT_BY =
+  "---\n\nBuilt by [factory](https://github.com/Tirso0882/factory)."
+const FOOTER = `${BUILT_BY} It merges nothing: review it as you would any pull request.`
+
+/** `body` ending with `line`, once the factory turned on auto-merge for it:
+ *  its footer no longer says the factory merges nothing. */
+export const autoMergedBody = (body: string, line: string) => {
+  // GitHub keeps a body edited on its site with Windows line endings.
+  const trimmed = body.replace(/\r\n/g, "\n").trim()
+  const text = trimmed.endsWith(FOOTER)
+    ? `${trimmed.slice(0, -FOOTER.length)}${BUILT_BY}`
+    : trimmed
+  return `${text}\n\n${line}`
+}
 
 const PERSON_HEADING = "## For a person to look at"
 const PERSON_HEADING_LINE = /^#{2,3}\s+For a person to look at\s*$/i

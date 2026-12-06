@@ -64,6 +64,33 @@ describe("autoMergeFor", () => {
     }
   })
 
+  it("drops the footer's word that the factory merges nothing from a pull request it auto-merges", () => {
+    const body = [
+      "It stores the total.",
+      "",
+      "Closes #42",
+      "",
+      "---",
+      "",
+      "Built by [factory](https://github.com/Tirso0882/factory). It merges nothing: review it as you would any pull request.",
+    ].join("\n")
+    const step = autoMergeFor("squash", PR, { ...PASSING, body })
+    assert.equal(
+      step.status === "merge" ? step.body : step.status,
+      [
+        "It stores the total.",
+        "",
+        "Closes #42",
+        "",
+        "---",
+        "",
+        "Built by [factory](https://github.com/Tirso0882/factory).",
+        "",
+        GATES_PASSED,
+      ].join("\n")
+    )
+  })
+
   it("leaves a pull request no review gated, as one sent back or updated is", () => {
     assert.deepEqual(
       autoMergeFor("squash", PR, { ...PASSING, report: undefined }),
