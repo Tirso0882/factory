@@ -53,6 +53,16 @@ const reviewReport = z.object({
   changes: z.array(z.string()),
   /** What a person should look at. */
   notes: z.array(z.string()),
+  /** The findings the reviewer left unfixed on purpose, each with why. The
+   *  host lists them in the pull request, so none stays only in the log. */
+  unfixed: z
+    .array(
+      z.object({
+        finding: z.string().trim().min(1),
+        reason: z.string().trim().min(1),
+      })
+    )
+    .default([]),
 })
 
 export type ReviewReport = z.infer<typeof reviewReport>

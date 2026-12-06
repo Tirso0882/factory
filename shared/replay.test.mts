@@ -76,6 +76,7 @@ describe("reportLines", () => {
         ],
         changes: ["Fixed the rounding of a negative total."],
         notes: [],
+        unfixed: [],
       }),
       [
         "Criteria:",
@@ -85,6 +86,27 @@ describe("reportLines", () => {
         "Changes:",
         "  - Fixed the rounding of a negative total.",
         "Notes: none",
+        "Left unfixed: none",
+      ]
+    )
+  })
+
+  it("lists each finding left unfixed with its reason", () => {
+    assert.deepEqual(
+      reportLines({
+        criteria: [],
+        changes: [],
+        notes: [],
+        unfixed: [
+          {
+            finding: "A negative total rounds away from zero.",
+            reason: "The issue doesn't cover negative totals.",
+          },
+        ],
+      }).slice(-2),
+      [
+        "Left unfixed:",
+        "  - A negative total rounds away from zero. Why: The issue doesn't cover negative totals.",
       ]
     )
   })

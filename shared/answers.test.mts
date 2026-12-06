@@ -73,6 +73,7 @@ describe("the reviewer's report", () => {
     ],
     changes: ["Renamed `user` to `shopper` in the route, per the glossary."],
     notes: [],
+    unfixed: [],
   }
   const read = (value: unknown) =>
     readAnswer(tagged(REVIEW_REPORT.tag, value), REVIEW_REPORT)
@@ -81,6 +82,28 @@ describe("the reviewer's report", () => {
     const answer = await read(report)
 
     assert.deepEqual(answer, { ok: true, value: report })
+  })
+
+  it("reads the findings it left unfixed, each with its reason", async () => {
+    const unfixed = [
+      {
+        finding:
+          "An item naming a passed check and something else is dropped whole.",
+        reason: "Splitting items is out of the issue's scope.",
+      },
+    ]
+    const answer = await read({ ...report, unfixed })
+
+    assert.deepEqual(answer, { ok: true, value: { ...report, unfixed } })
+  })
+
+  it("doesn't take an unfixed finding without its reason", async () => {
+    const answer = await read({
+      ...report,
+      unfixed: [{ finding: "A defect.", reason: "" }],
+    })
+
+    assert.equal(answer.ok, false)
   })
 
   it("takes only the three statuses it knows", async () => {

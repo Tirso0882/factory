@@ -73,5 +73,9 @@ export const reportLines = (report: ReviewReport) => {
     }),
     ...list("Changes", report.changes),
     ...list("Notes", report.notes),
+    ...list(
+      "Left unfixed",
+      report.unfixed.map(({ finding, reason }) => `${finding} Why: ${reason}`)
+    ),
   ]
 }

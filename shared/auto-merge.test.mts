@@ -17,6 +17,7 @@ const MET: ReviewReport = {
   ],
   changes: [],
   notes: [],
+  unfixed: [],
 }
 
 const BODY = [
