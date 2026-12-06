@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.12](https://github.com/Tirso0882/factory/compare/v0.1.11...v0.1.12) (2026-12-06)
+
+
+### Features
+
+* **review:** start fresh spec and standards subagents before the reviewer's own pass ([#115](https://github.com/Tirso0882/factory/issues/115)) ([2f91912](https://github.com/Tirso0882/factory/commit/2f91912848ea6f26b912b2aaa7c231b65d8cc689))
+* turn on auto-merge for a pull request that passes every gate, opt-in ([#116](https://github.com/Tirso0882/factory/issues/116)) ([803a6e3](https://github.com/Tirso0882/factory/commit/803a6e3cd1b1ab2e08dfb5d761f9fed0c957c2fa))
+
+
+### Bug Fixes
+
+* keep an errored session's transcript and name why the agent exited ([#112](https://github.com/Tirso0882/factory/issues/112)) ([b3b6885](https://github.com/Tirso0882/factory/commit/b3b6885bba3740f5467232d2b5262ca66c57f238))
+
 ## [0.1.11](https://github.com/Tirso0882/factory/compare/v0.1.10...v0.1.11) (2026-12-06)
 
 
