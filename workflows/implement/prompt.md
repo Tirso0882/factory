@@ -49,13 +49,14 @@ A `wip(factory)` commit holds what an interrupted session left uncommitted: unre
 
 Explore first: the code the issue touches, and the tests next to it.
 
-Build it in vertical slices, test first (red, green, refactor):
+Build it in vertical slices, test first. A slice is one behaviour the issue asks for, end to end through every layer it needs:
 
-1. RED: write one test for one behaviour the issue asks for, and watch it fail.
+1. RED: write one test for that behaviour, and watch it fail.
 2. GREEN: write the least code that passes it.
-3. Repeat for the next behaviour, then refactor with the tests green.
+3. Commit the slice, its test and its code together, then start the next. Each new test answers what the last slice taught you.
+4. REFACTOR with the tests green.
 
-Test behaviour through public interfaces, not implementation details. Look at the existing tests next to the code for the shape.
+Test behaviour through public interfaces, at the seams the code already has or the issue proposes: the tests next to the code show their shape. A behaviour with no such seam is tested at the next public interface up, rather than through a function extracted only to be tested.
 
 # CHECKS
 
@@ -81,7 +82,7 @@ Commit as you go, in Conventional Commits, the way the history above reads:
 
 - `type(scope): subject (#{{ISSUE_NUMBER}})`. The type is `feat`, `fix`, `test`, `refactor`, `docs`, `ci` or `chore`. The scope is the area you changed, named as `AGENTS.md` or `CLAUDE.md` and the history above name it.
 - The subject says what changes for the reader, in plain words, lowercase, with no full stop.
-- One logical change per commit. Split by type as the history does: a `feat` commit for the behaviour, a `test` commit for tests that stand on their own, a `docs` commit for docs.
+- One slice per commit: its test and its code, typed by the behaviour (`feat` or `fix`). A `test` commit holds only tests that stand on their own, a `docs` commit only docs.
 - The body, when there is one, says why, not what.
 
 # BLOCKED
