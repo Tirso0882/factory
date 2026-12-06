@@ -69,9 +69,10 @@ export const writePullRequest = async (
  * Write, push and open the pull request; its URL. `onGitHub` is the commit the
  * branch was at on GitHub when the run started ("" for none). `findings` are
  * the weakened checks the fix attempts left, and `unfixed` the findings the
- * reviewer left unfixed, for the pull request to list. `largeDiff`, the branch's size when it's past `limits.largeDiffLines`,
- * opens the pull request's body. A check that passed in `results` is no
- * "Not verified" item, whatever an agent says.
+ * reviewer left unfixed, for the pull request to list. `largeDiff`, the
+ * branch's size when it's past `limits.largeDiffLines`, opens the pull
+ * request's body. A check that passed in `results` is no "Not verified" item,
+ * whatever an agent says.
  */
 export const publish = async (
   factory: ResolvedFactory,
