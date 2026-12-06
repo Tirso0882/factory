@@ -17,11 +17,12 @@ const section = (heading: string) => {
 }
 
 describe("the review prompt", () => {
-  it("starts two fresh subagents in parallel before the reviewer's own pass", () => {
+  it("starts two fresh subagents in parallel, with no skill installed, before the reviewer's own pass", () => {
     const subagents = section("# FRESH EYES")
     assert.match(subagents, /two subagents/u)
     assert.match(subagents, /in parallel/u)
-    assert.match(subagents, /fresh/u)
+    assert.match(subagents, /general-purpose agent, not a fork/u)
+    assert.doesNotMatch(subagents, /skill/iu)
     assert.ok(
       prompt.indexOf("# FRESH EYES") < prompt.indexOf("# 1. SPEC"),
       "the subagents run before the reviewer's own review"
@@ -30,7 +31,7 @@ describe("the review prompt", () => {
 
   it("briefs the spec subagent with the issue and the diff, for missing, partial, extra or misbuilt criteria", () => {
     const brief = section("## Spec subagent")
-    assert.match(brief, /the issue/u)
+    assert.match(brief, /Brief it with the issue above/u)
     assert.match(brief, /git diff \{\{BASE_REF\}\}\.\.\.HEAD/u)
     assert.match(brief, /missing or partial/iu)
     assert.match(brief, /scope creep/iu)
@@ -39,7 +40,7 @@ describe("the review prompt", () => {
 
   it("briefs the standards subagent with the coding standards and the diff, for breaches and untested edge cases", () => {
     const brief = section("## Standards subagent")
-    assert.match(brief, /coding standards/u)
+    assert.match(brief, /Brief it with the coding standards below/u)
     assert.match(brief, /git diff \{\{BASE_REF\}\}\.\.\.HEAD/u)
     assert.match(brief, /citing the rule/u)
     assert.match(brief, /edge cases and error paths the tests miss/iu)
