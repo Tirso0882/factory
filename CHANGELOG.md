@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.11](https://github.com/Tirso0882/factory/compare/v0.1.10...v0.1.11) (2026-12-06)
+
+
+### Features
+
+* **bench:** replay the reviewer on known defects and count what it catches ([#111](https://github.com/Tirso0882/factory/issues/111)) ([cb03939](https://github.com/Tirso0882/factory/commit/cb03939799682c973194c0e4aac6ac17e8fedd2c))
+* build in committed vertical slices, to the project's coding standards ([#108](https://github.com/Tirso0882/factory/issues/108)) ([22900ab](https://github.com/Tirso0882/factory/commit/22900ab9adfa328c51b96cc1a1cfc65c3388fa71))
+* note on the pull request which commit CI passed on ([#101](https://github.com/Tirso0882/factory/issues/101)) ([42bf76c](https://github.com/Tirso0882/factory/commit/42bf76c417bd24fa63224d40c5a2cf7c767f39f7))
+* **publish:** drop a passed check from the pr's not verified list ([#100](https://github.com/Tirso0882/factory/issues/100)) ([1ca475a](https://github.com/Tirso0882/factory/commit/1ca475a54fd077ebefa8f0fa9bae5a0b495f667b))
+
 ## [0.1.10](https://github.com/Tirso0882/factory/compare/v0.1.9...v0.1.10) (2026-12-04)
 
 
