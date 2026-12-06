@@ -239,8 +239,8 @@ export type FactoryConfig = {
    *  verified", no weakened check survived, the reviewer left no finding
    *  unfixed and the diff isn't large. The factory turns on GitHub's
    *  auto-merge, so the repo's branch protection stays the last gate; the
-   *  repo must allow auto-merge. Off when unset:
-   *  every pull request waits for a person. */
+   *  repo must allow auto-merge. Off when unset: every pull request waits for
+   *  a person. */
   autoMerge?: MergeMethod
 }
 
