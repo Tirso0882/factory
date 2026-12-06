@@ -110,8 +110,11 @@ describe("the reviewer's report", () => {
   })
 
   it("reads a report with no findings left unfixed as none", async () => {
-    const { unfixed: _, ...withoutUnfixed } = report
-    const answer = await read(withoutUnfixed)
+    const answer = await read({
+      criteria: report.criteria,
+      changes: report.changes,
+      notes: report.notes,
+    })
 
     assert.deepEqual(answer, { ok: true, value: report })
   })
