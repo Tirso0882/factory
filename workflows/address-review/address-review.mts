@@ -15,6 +15,7 @@ import { type ResolvedFactory, limitText } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
 import {
   TicketFailure,
+  errorSummary,
   isApiTrouble,
   stopRunFor,
 } from "../../shared/failures.mts"
@@ -227,7 +228,7 @@ export const addressFailed = (
     error instanceof SandboxSetupError ||
     isApiTrouble(error)
   if (interrupted && !progress.labelRemoved) {
-    return { status: "interrupted", reason: String(error).split("\n")[0]! }
+    return { status: "interrupted", reason: errorSummary(error) }
   }
   const reason = interrupted
     ? "The factory stopped before CI finished on its commits."

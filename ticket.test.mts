@@ -39,6 +39,27 @@ describe("ticketFailed", () => {
     )
   })
 
+  it("names the reason an agent exited with, in the summary, when it hit the subscription limit", () => {
+    const stop = new AbortController()
+    const outcome = ticketFailed(
+      factory,
+      new Error(
+        "claude-code exited with code 1:\nYou've hit your 5-hour limit · resets 9pm (Europe/Warsaw)"
+      ),
+      stop,
+      running()
+    )
+    assert.deepEqual(outcome, {
+      status: "interrupted",
+      reason:
+        "Error: claude-code exited with code 1: You've hit your 5-hour limit · resets 9pm (Europe/Warsaw)",
+    })
+    assert.equal(
+      (stop.signal.reason as Error).message,
+      "The subscription limit was reached. It resets 9pm (Europe/Warsaw): run the factory again then."
+    )
+  })
+
   it("hands a ticket's own failure to a person and lets the run go on", () => {
     const stop = new AbortController()
     const outcome = ticketFailed(

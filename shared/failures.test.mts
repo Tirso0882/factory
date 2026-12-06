@@ -1,12 +1,42 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
+  errorSummary,
   isApiTrouble,
   isAuthFailure,
   isLimitReached,
   stopRunFor,
   withRetry,
 } from "./failures.mts"
+
+describe("errorSummary", () => {
+  it("joins an agent's exit line with the reason on the line after it", () => {
+    assert.equal(
+      errorSummary(
+        new Error(
+          "claude-code exited with code 1:\nYou've hit your 5-hour limit · resets 9pm (Europe/Warsaw)\n    at Orchestrator.ts:245"
+        )
+      ),
+      "Error: claude-code exited with code 1: You've hit your 5-hour limit · resets 9pm (Europe/Warsaw)"
+    )
+  })
+
+  it("keeps only the first line when it doesn't end in a colon", () => {
+    assert.equal(
+      errorSummary(
+        new Error("Tests failed: 3 of 120\n    at run (checks.mts:9)")
+      ),
+      "Error: Tests failed: 3 of 120"
+    )
+  })
+
+  it("keeps a first line ending in a colon when nothing follows it", () => {
+    assert.equal(
+      errorSummary(new Error("claude-code exited with code 1:\n\n")),
+      "Error: claude-code exited with code 1:"
+    )
+  })
+})
 
 describe("isApiTrouble", () => {
   for (const message of [
