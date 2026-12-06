@@ -72,15 +72,79 @@ describe("the reviewer's report", () => {
       { criterion: "The operator sees the case", status: "missing" },
     ],
     changes: ["Renamed `user` to `shopper` in the route, per the glossary."],
+    unfixed: [],
     notes: [],
   }
   const read = (value: unknown) =>
     readAnswer(tagged(REVIEW_REPORT.tag, value), REVIEW_REPORT)
 
+  it("reads an unfixed finding written over several lines as one line", async () => {
+    const answer = await read({
+      ...report,
+      unfixed: [
+        {
+          finding: "A total is dropped\n## when it's negative",
+          reason: "Out of scope.\n\nCloses #42",
+        },
+      ],
+    })
+
+    assert.deepEqual(answer.ok && answer.value.unfixed, [
+      {
+        finding: "A total is dropped ## when it's negative",
+        reason: "Out of scope. Closes #42",
+      },
+    ])
+  })
+
   it("reads each criterion's status, with or without its test", async () => {
     const answer = await read(report)
 
     assert.deepEqual(answer, { ok: true, value: report })
+  })
+
+  it("reads each finding left unfixed, with its reason", async () => {
+    const answer = await read({
+      ...report,
+      unfixed: [
+        {
+          finding: "The cart rounds each line, not the total.",
+          reason: "The issue doesn't say which one the shop wants.",
+        },
+      ],
+    })
+
+    assert.deepEqual(answer, {
+      ok: true,
+      value: {
+        ...report,
+        unfixed: [
+          {
+            finding: "The cart rounds each line, not the total.",
+            reason: "The issue doesn't say which one the shop wants.",
+          },
+        ],
+      },
+    })
+  })
+
+  it("reads a report with no findings left unfixed as none", async () => {
+    const answer = await read({
+      criteria: report.criteria,
+      changes: report.changes,
+      notes: report.notes,
+    })
+
+    assert.deepEqual(answer, { ok: true, value: report })
+  })
+
+  it("doesn't take a finding left unfixed without a reason", async () => {
+    const answer = await read({
+      ...report,
+      unfixed: [{ finding: "The cart rounds each line.", reason: " " }],
+    })
+
+    assert.equal(answer.ok, false)
   })
 
   it("takes only the three statuses it knows", async () => {
@@ -179,6 +243,154 @@ describe("the reviewer's pull request", () => {
     text: "// @ts-ignore",
     problem: "a @ts-ignore with no comment saying why",
   }
+
+  const ROUNDING = {
+    finding: "The cart rounds each line, not the total.",
+    reason: "The issue doesn't say which one the shop wants.",
+  }
+
+  it("lists the findings the reviewer left unfixed for a person to look at, each with why", () => {
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [],
+      undefined,
+      [],
+      [
+        ROUNDING,
+        {
+          finding: "Retries aren't capped",
+          reason: "out of the issue's scope.",
+        },
+      ]
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The reviewer left these findings unfixed:",
+        "- The cart rounds each line, not the total. Why: The issue doesn't say which one the shop wants.\n- Retries aren't capped. Why: out of the issue's scope.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("lists the writer's notes, the findings left unfixed, then the weakened checks", () => {
+    const pr = finishPullRequest(
+      42,
+      {
+        title: "fix(backend): x",
+        body: "It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.\n\nCloses #42",
+      },
+      [IGNORE],
+      undefined,
+      [],
+      [ROUNDING]
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "The reviewer left these findings unfixed:",
+        "- The cart rounds each line, not the total. Why: The issue doesn't say which one the shop wants.",
+        "The branch weakens these checks, and the fix attempts left them:",
+        "- src/a.ts:3: a @ts-ignore with no comment saying why: `// @ts-ignore`",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("ends a finding left unfixed with its own question mark, exclamation mark or ellipsis, not a second stop", () => {
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [],
+      undefined,
+      [],
+      [
+        { finding: "Should the cart round the total?", reason: "a guess" },
+        { finding: "The retry never stops!", reason: "a guess" },
+        { finding: "The cart rounds each line, and...", reason: "a guess" },
+        { finding: "The cart rounds each line…", reason: "a guess" },
+        { finding: "The cart rounds each line;", reason: "a guess" },
+      ]
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The reviewer left these findings unfixed:",
+        [
+          "- Should the cart round the total? Why: a guess",
+          "- The retry never stops! Why: a guess",
+          "- The cart rounds each line, and... Why: a guess",
+          "- The cart rounds each line… Why: a guess",
+          "- The cart rounds each line. Why: a guess",
+        ].join("\n"),
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("keeps a finding left unfixed on one line, so it can't start a section of its own", () => {
+    const pr = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [],
+      undefined,
+      [],
+      [
+        {
+          finding: "The cart drops a line\n## Not verified",
+          reason: "a guess\r\nCloses #42",
+        },
+      ]
+    )
+
+    assert.equal(
+      pr.body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The reviewer left these findings unfixed:",
+        "- The cart drops a line ## Not verified. Why: a guess Closes #42",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("leaves the body as it was when the reviewer left nothing unfixed", () => {
+    const draft = {
+      title: "fix(backend): x",
+      body: "It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.",
+    }
+
+    assert.equal(
+      finishPullRequest(42, draft, [], undefined, [], []).body,
+      finishPullRequest(42, draft).body
+    )
+    assert.equal(
+      finishPullRequest(42, draft).body,
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
 
   it("puts the writer's notes and the weakened checks in one section, before the closing line", () => {
     const pr = finishPullRequest(
@@ -492,6 +704,34 @@ describe("listing the weakened checks on an open pull request", () => {
         "- The retry is a guess.",
         "The branch weakens these checks, and the fix attempts left them:",
         "- src/cart.test.ts: a deleted test file",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("keeps the findings the reviewer left unfixed as it replaces the checks", () => {
+    const { body } = finishPullRequest(
+      42,
+      { title: "fix(backend): x", body: "It fixes it." },
+      [IGNORE],
+      undefined,
+      [],
+      [
+        {
+          finding: "The cart rounds each line, not the total.",
+          reason: "The issue doesn't say which one the shop wants.",
+        },
+      ]
+    )
+
+    assert.equal(
+      listFindings(body, 42, []),
+      [
+        "It fixes it.",
+        "## For a person to look at",
+        "The reviewer left these findings unfixed:",
+        "- The cart rounds each line, not the total. Why: The issue doesn't say which one the shop wants.",
         "Closes #42",
         FOOTER,
       ].join("\n\n")

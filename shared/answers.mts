@@ -39,6 +39,13 @@ If you stopped as BLOCKED says, with your one-paragraph explanation for the main
 
 <answer>{"status": "blocked", "reason": "The issue asks for X, but ADR 0010 says Y."}</answer>`
 
+/** A string on one line, as the host prints it: a line break in a model's
+ *  text could start a section of its own in a pull request's body. */
+const oneLine = z
+  .string()
+  .transform((text) => text.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1))
+
 const reviewReport = z.object({
   criteria: z.array(
     z.object({
@@ -51,13 +58,27 @@ const reviewReport = z.object({
   ),
   /** What the reviewer changed, and why. */
   changes: z.array(z.string()),
-  /** What a person should look at. */
+  /** The findings the reviewer left unfixed on purpose, each with why: the
+   *  pull request lists them for a person. */
+  unfixed: z
+    .array(
+      z.object({
+        finding: oneLine,
+        reason: oneLine,
+      })
+    )
+    .default([]),
+  /** What else a person should look at. */
   notes: z.array(z.string()),
 })
 
 export type ReviewReport = z.infer<typeof reviewReport>
 
-/** The reviewer's report: each acceptance criterion, its fixes, its notes. */
+/** A finding the reviewer left unfixed on purpose, and why. */
+export type UnfixedFinding = ReviewReport["unfixed"][number]
+
+/** The reviewer's report: each acceptance criterion, its fixes, the findings
+ *  it left unfixed, its notes. */
 export const REVIEW_REPORT = sandcastle.Output.object({
   tag: "review",
   schema: reviewReport,
@@ -67,9 +88,10 @@ export const REVIEW_PROMPT = `Answer the host with your report as JSON in a <rev
 
 - \`criteria\`: every acceptance criterion of the issue, as the issue words it, with its \`status\`: "met", "not-verifiable" (it needs Docker, a browser, a model or a service the project doesn't start for the sandbox) or "missing". For a met criterion, \`test\` names the test that proves it.
 - \`changes\`: what you changed on the branch, and why, one line each.
-- \`notes\`: anything a person should look at, one line each.
+- \`unfixed\`: each finding you left unfixed on purpose, a judgement call or out of the issue's scope, with its \`reason\` in one line. The host lists them in the pull request for a person. Never a defect in what the issue asks for: fix that instead.
+- \`notes\`: anything else a person should look at, one line each. Never a finding: that's fixed, or in \`unfixed\`.
 
-<review>{"criteria": [{"criterion": "An order stores its total", "status": "met", "test": "test_an_order_stores_its_total"}, {"criterion": "Checked by hand in the running app", "status": "not-verifiable"}], "changes": ["Renamed data to invoice in the route, per the glossary."], "notes": []}</review>`
+<review>{"criteria": [{"criterion": "An order stores its total", "status": "met", "test": "test_an_order_stores_its_total"}, {"criterion": "Checked by hand in the running app", "status": "not-verifiable"}], "changes": ["Renamed data to invoice in the route, per the glossary."], "unfixed": [{"finding": "The invoice route has no rate limit.", "reason": "Out of the issue's scope."}], "notes": []}</review>`
 
 const pullRequestDraft = z.object({
   title: z.string().trim().min(1),
@@ -110,6 +132,20 @@ const PERSON_HEADING = "## For a person to look at"
 const PERSON_HEADING_LINE = /^#{2,3}\s+For a person to look at\s*$/i
 const FINDINGS_INTRO =
   "The branch weakens these checks, and the fix attempts left them:"
+const UNFIXED_INTRO = "The reviewer left these findings unfixed:"
+
+/** Each finding left unfixed as a list item, on one line: a line break in a
+ *  model's text could start a section of its own. A finding ends as a
+ *  sentence before its reason, keeping a question mark or ellipsis it has. */
+const unfixedList = (unfixed: readonly UnfixedFinding[]) =>
+  unfixed
+    .map(({ finding, reason }) => {
+      const line = (text: string) => text.replace(/\s+/g, " ").trim()
+      const said = line(finding).replace(/[;:,]+$/, "")
+      const sentence = /[.?!…]$/.test(said) ? said : `${said}.`
+      return `- ${sentence} Why: ${line(reason)}`
+    })
+    .join("\n")
 
 /** The line of a body that closes `issue`. */
 const closingLine = (issue: number) =>
@@ -118,14 +154,17 @@ const closingLine = (issue: number) =>
 /**
  * `body` with one "For a person to look at" section, just before its line
  * closing `issue`: the writer's own notes from any such sections it has, then
- * `findings`, the weakened checks the fix attempts left, which replace any
- * the host listed before. The host lists the findings itself, so no agent
- * can leave them out.
+ * `unfixed`, the findings the reviewer left unfixed, then `findings`, the
+ * weakened checks the fix attempts left, which replace any the host listed
+ * before. The host lists both itself, so no agent can leave them out. The
+ * unfixed findings come before the weakened checks so that a later pass,
+ * which has no report, reads them back as notes and keeps them.
  */
 const withPersonSection = (
   body: string,
   issue: number,
-  findings: readonly Finding[]
+  findings: readonly Finding[],
+  unfixed: readonly UnfixedFinding[] = []
 ) => {
   const closing = closingLine(issue)
   const notes: string[] = []
@@ -151,6 +190,7 @@ const withPersonSection = (
   }
   const parts = [
     notes.join("\n").trim(),
+    ...(unfixed.length === 0 ? [] : [UNFIXED_INTRO, unfixedList(unfixed)]),
     ...(findings.length === 0 ? [] : [FINDINGS_INTRO, findingList(findings)]),
   ].filter((part) => part !== "")
   if (!found && parts.length === 0) return body
@@ -394,14 +434,16 @@ const largeDiffNote = (size: DiffSize) =>
  * for the issue and the factory's footer. A `largeDiff` opens the body. A title
  * that isn't a conventional commit is the host's to warn of: release tooling
  * may read it. `passed` are the checks the host's run on the branch passed:
- * the body's "Not verified" section lists none of them.
+ * the body's "Not verified" section lists none of them. `unfixed` are the
+ * findings the reviewer left unfixed, for a person to look at.
  */
 export const finishPullRequest = (
   issue: number,
   draft: PullRequestDraft,
   findings: readonly Finding[] = [],
   largeDiff?: DiffSize,
-  passed: readonly Check[] = []
+  passed: readonly Check[] = [],
+  unfixed: readonly UnfixedFinding[] = []
 ) => {
   const title = draft.title.trim().split("\n")[0] ?? ""
   let body = withoutPassedChecks(draft.body.trim(), issue, passed)
@@ -411,7 +453,7 @@ export const finishPullRequest = (
   }
   return {
     title,
-    body: `${withPersonSection(body, issue, findings)}\n\n${FOOTER}`,
+    body: `${withPersonSection(body, issue, findings, unfixed)}\n\n${FOOTER}`,
     titleIsConventional: CONVENTIONAL_TITLE.test(title),
   }
 }
