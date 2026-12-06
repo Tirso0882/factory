@@ -389,7 +389,7 @@ describe("untilCiPasses", () => {
     text: 'it.skip("adds", () => {})',
     problem: "a skipped test",
   }
-  const passed = async () => ({ passed: true as const })
+  const passed = async () => ({ passed: true as const, checks: [] })
   const failed = (log: string) => async () => ({ passed: false as const, log })
 
   it("scans what a CI fix commits, and hands a finding back with its file and line", async () => {

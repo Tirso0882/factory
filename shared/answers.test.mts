@@ -8,6 +8,7 @@ import {
   type ReviewReport,
   finishPullRequest,
   listFindings,
+  noteCiPassed,
 } from "./answers.mts"
 import { passedChecks } from "./checks.mts"
 import { readAnswer } from "./run-with-extraction.mts"
@@ -582,6 +583,173 @@ describe("listing the weakened checks on an open pull request", () => {
     const body = `It fixes it.\n\n\n\nCloses #42\n\n${FOOTER}`
 
     assert.equal(listFindings(body, 42, []), body)
+  })
+})
+
+describe("noting on a pull request that CI passed", () => {
+  const SHA = "0123456789abcdef0123456789abcdef01234567"
+  const CHECKS = [
+    { name: "test", url: "https://github.com/o/r/actions/runs/1/job/11" },
+    { name: "e2e", url: "https://github.com/o/r/actions/runs/1/job/12" },
+  ]
+  const CI_LINE =
+    "CI passed on `0123456`: [test](https://github.com/o/r/actions/runs/1/job/11), [e2e](https://github.com/o/r/actions/runs/1/job/12)"
+  /** A pull request whose Not verified section lists `items`, then `ciLine`. */
+  const body = (items: string[], ciLine?: string) =>
+    [
+      "It fixes it.",
+      "## Not verified",
+      items.join("\n"),
+      ...(ciLine ? [ciLine] : []),
+      "Closes #42",
+      FOOTER,
+    ].join("\n\n")
+
+  it("says which commit CI passed on and which checks ran, under Not verified", () => {
+    assert.equal(
+      noteCiPassed(
+        body(["- [ ] Checked by hand in a browser"]),
+        42,
+        SHA,
+        CHECKS
+      ),
+      body(["- [ ] Checked by hand in a browser"], CI_LINE)
+    )
+  })
+
+  it("ticks an item that names a check CI ran", () => {
+    assert.equal(
+      noteCiPassed(
+        body(["- [ ] The `e2e` suite passes against Postgres in Docker"]),
+        42,
+        SHA,
+        CHECKS
+      ),
+      body(["- [x] The `e2e` suite passes against Postgres in Docker"], CI_LINE)
+    )
+  })
+
+  it("ticks an item that names a matrix check without its parameters", () => {
+    assert.equal(
+      noteCiPassed(body(["- [ ] The `test` job passes on Windows"]), 42, SHA, [
+        { name: "test (windows-latest)", url: "https://example.test/1" },
+      ]),
+      body(
+        ["- [x] The `test` job passes on Windows"],
+        "CI passed on `0123456`: [test (windows-latest)](https://example.test/1)"
+      )
+    )
+  })
+
+  it("leaves an item unticked that only uses a check's name as a word", () => {
+    const items = [
+      "- [ ] Test the migration against production data",
+      "- [ ] The e2e flow works with a real account",
+    ]
+
+    assert.equal(
+      noteCiPassed(body(items), 42, SHA, CHECKS),
+      body(items, CI_LINE)
+    )
+  })
+
+  it("leaves an item unticked that has a check's name in code but isn't about the check", () => {
+    const items = [
+      "- [ ] Add a `test` fixture for the empty cart",
+      "- [ ] The `e2e` folder has a README",
+    ]
+
+    assert.equal(
+      noteCiPassed(body(items), 42, SHA, CHECKS),
+      body(items, CI_LINE)
+    )
+  })
+
+  it("leaves an item that needs a person unticked, even one naming a check", () => {
+    const items = [
+      "- [ ] Test the login by hand in a browser",
+      "- [ ] Decide whether the `e2e` timeout is right",
+      "- [ ] The page looks right",
+    ]
+    const noted = noteCiPassed(body(items), 42, SHA, CHECKS)
+
+    for (const item of items) assert.ok(noted.includes(item), item)
+    assert.ok(!noted.includes("[x]"))
+  })
+
+  it("keeps the rest of the body as it is, a person's edits too", () => {
+    const edited = [
+      "It fixes it.",
+      "Edited by a person: see the thread.",
+      "## Not verified",
+      "- [ ] The page looks right",
+      "- [x] Ticked by a person",
+      "## For a person to look at",
+      "- The retry is a guess.",
+      "Closes #42",
+      FOOTER,
+    ].join("\n\n")
+
+    assert.equal(
+      noteCiPassed(edited, 42, SHA, CHECKS),
+      edited.replace(
+        "Ticked by a person\n\n",
+        `Ticked by a person\n\n${CI_LINE}\n\n`
+      )
+    )
+  })
+
+  it("replaces the line it wrote for an earlier commit", () => {
+    const once = noteCiPassed(
+      body(["- [ ] The page looks right"]),
+      42,
+      "fedcba9876543210",
+      [CHECKS[0]!]
+    )
+
+    assert.equal(
+      noteCiPassed(once, 42, SHA, CHECKS),
+      noteCiPassed(body(["- [ ] The page looks right"]), 42, SHA, CHECKS)
+    )
+  })
+
+  it("adds the line before the closing line when nothing was left unverified", () => {
+    assert.equal(
+      noteCiPassed(`It fixes it.\n\nCloses #42\n\n${FOOTER}`, 42, SHA, CHECKS),
+      ["It fixes it.", CI_LINE, "Closes #42", FOOTER].join("\n\n")
+    )
+  })
+
+  it("adds the line before the section for a person when nothing was left unverified", () => {
+    assert.equal(
+      noteCiPassed(
+        `It fixes it.\n\n## For a person to look at\n\n- The retry is a guess.\n\nCloses #42\n\n${FOOTER}`,
+        42,
+        SHA,
+        CHECKS
+      ),
+      [
+        "It fixes it.",
+        CI_LINE,
+        "## For a person to look at",
+        "- The retry is a guess.",
+        "Closes #42",
+        FOOTER,
+      ].join("\n\n")
+    )
+  })
+
+  it("adds the line before the footer when the body closes no issue", () => {
+    assert.equal(
+      noteCiPassed(`It fixes it.\n\n${FOOTER}`, 42, SHA, CHECKS),
+      ["It fixes it.", CI_LINE, FOOTER].join("\n\n")
+    )
+  })
+
+  it("leaves the body as it is when CI ran no checks", () => {
+    const unchanged = body(["- [ ] The page looks right"])
+
+    assert.equal(noteCiPassed(unchanged, 42, SHA, []), unchanged)
   })
 })
 
