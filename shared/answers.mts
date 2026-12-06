@@ -77,9 +77,10 @@ export const REVIEW_PROMPT = `Answer the host with your report as JSON in a <rev
 
 - \`criteria\`: every acceptance criterion of the issue, as the issue words it, with its \`status\`: "met", "not-verifiable" (it needs Docker, a browser, a model or a service the project doesn't start for the sandbox) or "missing". For a met criterion, \`test\` names the test that proves it.
 - \`changes\`: what you changed on the branch, and why, one line each.
-- \`notes\`: anything a person should look at, one line each.
+- \`unfixed\`: each finding you left unfixed on purpose, a judgement call or a defect outside the issue's scope, as its \`finding\` and the \`reason\` you left it, one line each. Never a defect you could fix on this branch: fix that instead. The host lists them in the pull request.
+- \`notes\`: anything else a person should look at that isn't a finding, one line each.
 
-<review>{"criteria": [{"criterion": "An order stores its total", "status": "met", "test": "test_an_order_stores_its_total"}, {"criterion": "Checked by hand in the running app", "status": "not-verifiable"}], "changes": ["Renamed data to invoice in the route, per the glossary."], "notes": []}</review>`
+<review>{"criteria": [{"criterion": "An order stores its total", "status": "met", "test": "test_an_order_stores_its_total"}, {"criterion": "Checked by hand in the running app", "status": "not-verifiable"}], "changes": ["Renamed data to invoice in the route, per the glossary."], "unfixed": [{"finding": "A refund's total isn't stored either.", "reason": "The issue covers orders only."}], "notes": []}</review>`
 
 const pullRequestDraft = z.object({
   title: z.string().trim().min(1),

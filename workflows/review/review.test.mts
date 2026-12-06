@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, it } from "node:test"
+import { REVIEW_PROMPT, REVIEW_REPORT } from "../../shared/answers.mts"
+import { readAnswer } from "../../shared/run-with-extraction.mts"
 
 const prompt = readFileSync(join(import.meta.dirname, "prompt.md"), "utf8")
 
@@ -55,5 +57,25 @@ describe("the review prompt", () => {
     assert.match(subagents, /Wait for both/u)
     assert.match(subagents, /test first/u)
     assert.match(subagents, /report why/u)
+  })
+
+  it("has the reviewer fix, test first, every finding of wrong behaviour rather than note it", () => {
+    assert.match(
+      section("# WHAT YOU FIND"),
+      /wrong output, or text, data or behaviour the code can lose, is a defect: fix it, test first\. Don't leave it as a note\./u
+    )
+  })
+
+  it("has the reviewer report what it leaves unfixed, with why, never only in its notes", () => {
+    const found = section("# WHAT YOU FIND")
+    assert.match(found, /in your report's `unfixed`, with one line on why/u)
+    assert.match(found, /Never leave one only in your notes/u)
+    assert.match(REVIEW_PROMPT, /`unfixed`: each finding you left unfixed/u)
+  })
+
+  it("shows the report with a finding left unfixed, as the host reads it", async () => {
+    const example = /^<review>.*<\/review>$/msu.exec(REVIEW_PROMPT)?.[0] ?? ""
+    const answer = await readAnswer(example, REVIEW_REPORT)
+    assert.equal(answer.ok && answer.value.unfixed.length, 1)
   })
 })

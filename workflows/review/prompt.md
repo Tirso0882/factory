@@ -49,7 +49,7 @@ Brief it with the coding standards below, word for word, and tell it to read the
 
 ## Their findings
 
-Wait for both, and check each finding against the code before you act on it. Fix each real one test first, as you do your own: a test that fails on the finding, then the fix, in one commit. Then carry on with your own review below; their findings don't replace it. In your report, list each of their findings and what you did with it: fixed (name the test), or not, and report why not, such as a finding that's wrong or one the issue doesn't ask for.
+Wait for both, and check each finding against the code before you act on it. Fix each real one test first, as you do your own: a test that fails on the finding, then the fix, in one commit. Then carry on with your own review below; their findings don't replace it. In your report, list each of their findings and what you did with it: fixed (name the test), or not, and report why not: it's wrong, or you left it unfixed on purpose, in `unfixed`, as WHAT YOU FIND says.
 
 # 1. SPEC
 
@@ -79,6 +79,12 @@ Also check for correctness and safety:
 
 Keep the behaviour exactly as the spec wants it. Simplify where it's clearer, but don't rewrite working code to taste.
 
+# WHAT YOU FIND
+
+A finding that describes wrong output, or text, data or behaviour the code can lose, is a defect: fix it, test first. Don't leave it as a note.
+
+Leave a finding unfixed only on purpose: a judgement call a person should make, or a defect outside the issue's scope. Put each one in your report's `unfixed`, with one line on why: the host lists them in the pull request for a person to look at. Never leave one only in your notes, where nothing acts on it.
+
 # FIX AND CHECK
 
 Make each fix a commit in the repo's style: `type(scope): subject (#{{ISSUE_NUMBER}})`, usually `refactor`, `test` or `fix`.
@@ -93,6 +99,6 @@ Every turn after a command carries its output. Filter long output to what you ne
 
 # REPORT
 
-When you're done, output <promise>COMPLETE</promise>, even if a check you ran still fails or a criterion is missing: say so in your report. The host then asks for your report: each acceptance criterion and its status, what you changed and why, and anything a person should look at.
+When you're done, output <promise>COMPLETE</promise>, even if a check you ran still fails or a criterion is missing: say so in your report. The host then asks for your report: each acceptance criterion and its status, what you changed and why, the findings you left unfixed and why, and anything else a person should look at.
 
 {{INSTRUCTIONS}}
