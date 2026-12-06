@@ -149,20 +149,21 @@ describe("usage", () => {
     assert.equal(usage.sessions()[0]?.failed, undefined)
   })
 
-  it("counts a resumed session once, at its last totals", () => {
+  it("counts a resumed session's cost once, at its last totals, and adds its turns", () => {
     const usage = createUsage(() => {})
-    // The answer run resumes the work's session, and its result line counts
-    // the work's calls again.
+    // The answer run resumes the work's session. Its result line's cost
+    // counts the work's calls again, but its turns are only its own, as a
+    // reviewer's log had them: 19 turns, then 1.
     const record = usage.record("#42", "implementer", "implementer #42")
-    feed(record, [init("a"), result("a", 1.25, 12)])
+    feed(record, [init("a"), result("a", 1.25, 19)])
     feed(record, [init("c"), result("c", 0.5, 4)])
-    feed(record, [init("a"), result("a", 1.4, 13)])
+    feed(record, [init("a"), result("a", 1.4, 1)])
     assert.deepEqual(
       usage
         .sessions()
         .map(({ id, costUsd, turns }) => ({ id, costUsd, turns })),
       [
-        { id: "a", costUsd: 1.4, turns: 13 },
+        { id: "a", costUsd: 1.4, turns: 20 },
         { id: "c", costUsd: 0.5, turns: 4 },
       ]
     )

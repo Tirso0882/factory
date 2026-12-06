@@ -198,6 +198,9 @@ type MutableSession = { -readonly [K in keyof SessionUsage]: SessionUsage[K] }
 /** A run's usage, fed each session's raw stream lines. */
 export const createUsage = (log: (line: string) => void = console.log) => {
   const all: MutableSession[] = []
+  // A resumed session's turns before the resume: its result line's turns
+  // are only the resume's own, though its cost and tokens are the session's.
+  const earlierTurns = new WeakMap<MutableSession, number>()
   let lastRateLimit: RateLimit | undefined
   return {
     /** The `onAgentStreamEvent` for the sessions of `role` on `subject`. */
@@ -213,10 +216,15 @@ export const createUsage = (log: (line: string) => void = console.log) => {
         const line = parseLine(event.line)
         if (line === undefined) return
         if (line.type === "init") {
-          // A resumed session's result line counts its earlier calls again,
-          // so it replaces what the session had rather than adding to it.
+          // A resumed session's result line counts its earlier calls' cost
+          // and tokens again, so it replaces what the session had; its
+          // turns add to the earlier ones.
           const resumed = all.find((session) => session.id === line.id)
           if (resumed) {
+            earlierTurns.set(
+              resumed,
+              resumed.turns ?? earlierTurns.get(resumed) ?? 0
+            )
             delete resumed.costUsd
             delete resumed.turns
             delete resumed.tokens
@@ -236,7 +244,7 @@ export const createUsage = (log: (line: string) => void = console.log) => {
           return
         }
         session.costUsd = line.costUsd
-        session.turns = line.turns
+        session.turns = (earlierTurns.get(session) ?? 0) + line.turns
         session.tokens = line.tokens
         session.models = line.models
         if (line.failed) session.failed = true
