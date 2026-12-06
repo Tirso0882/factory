@@ -32,7 +32,8 @@ export default defineFactory({
     },
   ],
 
-  // The coding standards the reviewer holds each branch to, in .factory/.
+  // The coding standards the agents write to and the reviewer holds each
+  // branch to, in .factory/.
   standards: "standards.md",
 
   // Skills from ~/.claude/skills the agents may use.

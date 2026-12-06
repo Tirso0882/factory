@@ -121,7 +121,8 @@ ${checkLines(on)}
   // Environment health that only \`factory check\` runs.
   // probes: [{ name: "the database answers", command: "pg_isready" }],
 
-  // The coding standards the reviewer holds each branch to, in .factory/.
+  // The coding standards the agents write to and the reviewer holds each
+  // branch to, in .factory/.
   standards: "standards.md",
 
   // Skills from ~/.claude/skills the agents may use.
@@ -140,11 +141,13 @@ ${checkLines(on)}
 /** A standards file to fill in. */
 const STANDARDS = `# Coding standards
 
-The reviewer holds every branch to this file. Write down the rules a newcomer
-to this repo would get wrong: naming, error handling, what a test checks,
-what never goes in a commit.
+The implementer writes to this file, and the reviewer holds every branch to
+it. Write down the rules a newcomer to this repo would get wrong: naming,
+error handling, what a test checks, what never goes in a commit.
 
 - Match the conventions of the code around the change.
+- Test behaviour through public interfaces. Fake only the system's edges,
+  such as the network, time or a paid service, never the repo's own modules.
 `
 
 /** Adds the entries `.gitignore` lacks, and says which. */
