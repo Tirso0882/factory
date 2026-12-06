@@ -113,6 +113,43 @@ export default defineFactory({ version: "^99.0.0", toolchains: [fromTheFuture()]
     assert.match(run.stderr, /needs factory \^99\.0\.0, but .* is installed/)
   })
 
+  it("fails the check, naming the repo setting, when the repo doesn't allow the auto-merge the config asks for", () => {
+    const dir = project(`
+import { defineFactory } from "factory"
+export default defineFactory({ version: "^${factoryVersion()}", autoMerge: "squash" })
+`)
+    execFileSync("git", [
+      "-C",
+      dir,
+      "remote",
+      "add",
+      "origin",
+      "https://github.com/acme/shop.git",
+    ])
+    // GitHub, faked at its edge: gh answers the repo's settings.
+    const bin = tempDir()
+    writeFileSync(
+      join(bin, "gh"),
+      `#!/bin/sh\necho '{"full_name": "acme/shop", "allow_auto_merge": false}'\n`,
+      { mode: 0o755 }
+    )
+    const run = spawnSync(process.execPath, [BIN, "check"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: homeWithToken(),
+        PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+      },
+    })
+    assert.equal(run.status, 1)
+    assert.match(run.stdout, /FAIL {2}the repo allows auto-merge/u)
+    assert.match(
+      run.stdout,
+      /autoMerge: the repo doesn't allow auto-merge\. Turn on "Allow auto-merge"/u
+    )
+  })
+
   it("names the missing config", () => {
     const run = factory(repo(), ["check"])
     assert.equal(run.status, 1)

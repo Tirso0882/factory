@@ -14,7 +14,7 @@ A CLI that builds your GitHub issues into pull requests while you're away:
 2. You run `factory` in the repo. Each ticket gets its own sandbox and branch, where an agent builds it to your coding standards and a second agent reviews it against them and the issue.
 3. You get a pull request with green CI. You review it, and the factory addresses your comments when you hand it back.
 
-Nothing merges by itself. A ticket the factory can't finish goes to `ready-for-human` with a comment saying why.
+Nothing merges by itself, unless a project sets `autoMerge`, and then only a pull request that passes every gate. A ticket the factory can't finish goes to `ready-for-human` with a comment saying why.
 
 It's installed once per machine and works in any repo, Node or not. Each project keeps only a small `.factory/` folder. Agents run in your OS's own sandbox (bwrap on Linux and WSL2, seatbelt on macOS 14+), built on [Sandcastle](https://github.com/mattpocock/sandcastle). A sandbox gets a private home and only the variables you declare, so your repo's `.env` and the credentials in your home never reach an agent. Those variables never appear on a command line, so other users on the machine can't read them from the process list.
 
@@ -133,6 +133,7 @@ export default defineFactory({
 | `services`, `env`, `maxSlots`                      | A Docker Compose file of test services, and variables per parallel slot                                              |
 | `standards`, `skills`, `instructions`              | Guidance for the agents                                                                                              |
 | `names`, `models`, `limits`, `timeouts`, `retries` | Labels, branch names, models and limits, to override defaults                                                        |
+| `autoMerge`                                        | GitHub's auto-merge for a pull request that passes every gate, off by default                                        |
 
 Project knowledge, such as where tests live and the commit scopes, belongs in the project's `AGENTS.md` or `CLAUDE.md`, which every agent reads. The factory's own [config](./.factory/factory.config.mts) is a working example.
 
@@ -141,6 +142,8 @@ Agents run on Opus 5.5, with Sonnet 5.5 planning and running every agent's subag
 A session has no cap on its turns or spend unless `limits` sets one per role, such as `limits: { maxTurns: { implementer: 200 }, maxBudgetUsd: { implementer: 10 } }`. Each cap is per session, not per ticket: a ticket runs many sessions, each with the whole cap. Spend is Claude Code's estimate, and can pass `maxBudgetUsd` by one response. A session that stops at a cap hands its ticket or pull request to a person, saying which cap and its value.
 
 A run starts tickets until the subscription's limit stops it, unless `limits.stopAtLimitUsage` sets a fraction of the limit, from 0 to 1, such as `0.9`. Once the usage Claude Code last reported passes it, for whichever window (five hours or seven days) is nearest its limit, no ticket or pull request starts, and those in flight finish. The summary lists what was left untouched, still labelled for a later run, and when the limit resets. Usage is only known once a session reports it, so a run that starts past the setting still starts its first tickets.
+
+Every pull request waits for a person to merge it, unless `autoMerge` names how GitHub merges one: `"squash"`, `"merge"` or `"rebase"`. Then, once CI passes on a ticket's pull request, the factory turns on GitHub's auto-merge with that method (`gh pr merge --auto`) only if every gate holds: the reviewer found every acceptance criterion met, none missing or not verifiable; the body has no unticked item under "Not verified"; no weakened check survived; and the diff isn't large (`limits.largeDiffLines`). The repo's branch protection stays the last gate: GitHub merges once its required checks and rules pass. Its body ends with a line saying every gate passed. A pull request that fails a gate waits for a person, and the run's summary names the first gate that held it, such as `#42: left for you: 1 criterion not verifiable`. A pull request the factory updated or sent back through a review never auto-merges. CI passing isn't enough evidence on its own, so turn it on only once `factory bench` shows the reviewer catches your known defects. The repo must allow auto-merge (Settings, General, "Allow auto-merge"): `factory check` fails when it doesn't.
 
 An agent keeps 12,000 characters of a command's output, not Claude Code's 30,000, since every later turn carries them. Setting `BASH_MAX_OUTPUT_LENGTH` in either `.env` file, or in `env` for every slot, changes it.
 
