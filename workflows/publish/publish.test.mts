@@ -1,4 +1,6 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, it } from "node:test"
 import type { SandboxRunOptions } from "@ai-hero/sandcastle"
 import { resolveFactory } from "../../shared/factory.mts"
@@ -108,5 +110,15 @@ describe("writePullRequest", () => {
     assert.equal(draft.title, "feat(orders): store the total")
     assert.equal(runs[2]?.resumeSession, "s2")
     assert.match(runs[2]?.prompt ?? "", /- body: /u)
+  })
+})
+
+describe("the pull request prompt", () => {
+  it("leaves the findings the report left unfixed to the host, which lists them once", () => {
+    const prompt = readFileSync(join(import.meta.dirname, "prompt.md"), "utf8")
+    assert.match(
+      prompt,
+      /Don't list the findings your report left unfixed: the host adds them/u
+    )
   })
 })

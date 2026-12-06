@@ -39,6 +39,14 @@ If you stopped as BLOCKED says, with your one-paragraph explanation for the main
 
 <answer>{"status": "blocked", "reason": "The issue asks for X, but ADR 0010 says Y."}</answer>`
 
+/** A string on one line: the host writes it into a pull request's body, where
+ *  a line of its own, such as a heading or a closing line, would end the
+ *  section it sits in. */
+const oneLine = z
+  .string()
+  .transform((text) => text.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(1))
+
 const reviewReport = z.object({
   criteria: z.array(
     z.object({
@@ -58,8 +66,8 @@ const reviewReport = z.object({
   unfixed: z
     .array(
       z.object({
-        finding: z.string().trim().min(1),
-        reason: z.string().trim().min(1),
+        finding: oneLine,
+        reason: oneLine,
       })
     )
     .default([]),
@@ -67,7 +75,8 @@ const reviewReport = z.object({
 
 export type ReviewReport = z.infer<typeof reviewReport>
 
-/** The reviewer's report: each acceptance criterion, its fixes, its notes. */
+/** The reviewer's report: each acceptance criterion, its fixes, the findings
+ *  it left unfixed, its notes. */
 export const REVIEW_REPORT = sandcastle.Output.object({
   tag: "review",
   schema: reviewReport,
@@ -77,7 +86,7 @@ export const REVIEW_PROMPT = `Answer the host with your report as JSON in a <rev
 
 - \`criteria\`: every acceptance criterion of the issue, as the issue words it, with its \`status\`: "met", "not-verifiable" (it needs Docker, a browser, a model or a service the project doesn't start for the sandbox) or "missing". For a met criterion, \`test\` names the test that proves it.
 - \`changes\`: what you changed on the branch, and why, one line each.
-- \`unfixed\`: each finding you left unfixed on purpose, a judgement call or a defect outside the issue's scope, as its \`finding\` and the \`reason\` you left it, one line each. Never a defect you could fix on this branch: fix that instead. The host lists them in the pull request.
+- \`unfixed\`: each finding you left unfixed on purpose, a judgement call or a defect outside the issue's scope, as its \`finding\` and the \`reason\` you left it, one line each. Never a defect in what the issue asks for: fix that instead. The host lists them in the pull request.
 - \`notes\`: anything else a person should look at that isn't a finding, one line each.
 
 <review>{"criteria": [{"criterion": "An order stores its total", "status": "met", "test": "test_an_order_stores_its_total"}, {"criterion": "Checked by hand in the running app", "status": "not-verifiable"}], "changes": ["Renamed data to invoice in the route, per the glossary."], "unfixed": [{"finding": "A refund's total isn't stored either.", "reason": "The issue covers orders only."}], "notes": []}</review>`
@@ -123,10 +132,16 @@ const FINDINGS_INTRO =
   "The branch weakens these checks, and the fix attempts left them:"
 const UNFIXED_INTRO = "The reviewer left these findings unfixed:"
 
-type Unfixed = ReviewReport["unfixed"][number]
+/** A finding the reviewer left unfixed on purpose, with why. */
+export type Unfixed = ReviewReport["unfixed"][number]
+
+/** An unfixed finding as a person reads it, on one line: the finding, then
+ *  why it was left. */
+export const unfixedText = ({ finding, reason }: Unfixed) =>
+  `${finding} — ${reason}`
 
 const unfixedList = (unfixed: readonly Unfixed[]) =>
-  unfixed.map(({ finding, reason }) => `- ${finding} Why: ${reason}`).join("\n")
+  unfixed.map((item) => `- ${unfixedText(item)}`).join("\n")
 
 /** The line of a body that closes `issue`. */
 const closingLine = (issue: number) =>

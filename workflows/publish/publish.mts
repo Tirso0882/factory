@@ -6,7 +6,7 @@ import type { Sandbox } from "@ai-hero/sandcastle"
 import {
   PULL_REQUEST_DRAFT,
   PULL_REQUEST_PROMPT,
-  type ReviewReport,
+  type Unfixed,
   finishPullRequest,
 } from "../../shared/answers.mts"
 import { agentFor } from "../../shared/agents.mts"
@@ -83,7 +83,7 @@ export const publish = async (
   onGitHub: string,
   findings: readonly Finding[],
   largeDiff: DiffSize | undefined,
-  unfixed: ReviewReport["unfixed"],
+  unfixed: readonly Unfixed[],
   signal: AbortSignal
 ) => {
   const label = `#${ticket.number}`

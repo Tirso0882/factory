@@ -106,7 +106,7 @@ describe("reportLines", () => {
       }).slice(-2),
       [
         "Left unfixed:",
-        "  - A negative total rounds away from zero. Why: The issue doesn't cover negative totals.",
+        "  - A negative total rounds away from zero. — The issue doesn't cover negative totals.",
       ]
     )
   })

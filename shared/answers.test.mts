@@ -97,6 +97,25 @@ describe("the reviewer's report", () => {
     assert.deepEqual(answer, { ok: true, value: { ...report, unfixed } })
   })
 
+  it("reads an unfixed finding written over several lines as one line", async () => {
+    const answer = await read({
+      ...report,
+      unfixed: [
+        {
+          finding: "A total is dropped\n## when it's negative",
+          reason: "Out of scope.\n\nCloses #42",
+        },
+      ],
+    })
+
+    assert.deepEqual(answer.ok && answer.value.unfixed, [
+      {
+        finding: "A total is dropped ## when it's negative",
+        reason: "Out of scope. Closes #42",
+      },
+    ])
+  })
+
   it("doesn't take an unfixed finding without its reason", async () => {
     const answer = await read({
       ...report,
@@ -523,7 +542,7 @@ describe("the findings the reviewer left unfixed", () => {
         "## For a person to look at",
         "- The retry is a guess.",
         "The reviewer left these findings unfixed:",
-        "- An item naming a passed check and something else is dropped whole. Why: Splitting items is out of the issue's scope.",
+        "- An item naming a passed check and something else is dropped whole. — Splitting items is out of the issue's scope.",
         "The branch weakens these checks, and the fix attempts left them:",
         "- src/a.ts:3: a @ts-ignore with no comment saying why: `// @ts-ignore`",
         "Closes #42",
@@ -561,7 +580,7 @@ describe("the findings the reviewer left unfixed", () => {
         "It fixes it.",
         "## For a person to look at",
         "The reviewer left these findings unfixed:",
-        "- An item naming a passed check and something else is dropped whole. Why: Splitting items is out of the issue's scope.",
+        "- An item naming a passed check and something else is dropped whole. — Splitting items is out of the issue's scope.",
         "Closes #42",
         FOOTER,
       ].join("\n\n")

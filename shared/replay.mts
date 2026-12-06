@@ -2,7 +2,7 @@
 // fresh local branch at `ref`, to see what a prompt catches on a past branch.
 // Pure: the host's git and gh stay in workflows/review/replay.mts.
 
-import type { ReviewReport } from "./answers.mts"
+import { type ReviewReport, unfixedText } from "./answers.mts"
 import type { ResolvedNames } from "./factory.mts"
 import { branchFor, issueFor } from "./tickets.mts"
 
@@ -73,9 +73,6 @@ export const reportLines = (report: ReviewReport) => {
     }),
     ...list("Changes", report.changes),
     ...list("Notes", report.notes),
-    ...list(
-      "Left unfixed",
-      report.unfixed.map(({ finding, reason }) => `${finding} Why: ${reason}`)
-    ),
+    ...list("Left unfixed", report.unfixed.map(unfixedText)),
   ]
 }

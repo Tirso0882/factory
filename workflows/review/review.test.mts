@@ -71,6 +71,9 @@ describe("the review prompt", () => {
     assert.match(found, /in your report's `unfixed`, with one line on why/u)
     assert.match(found, /Never leave one only in your notes/u)
     assert.match(REVIEW_PROMPT, /`unfixed`: each finding you left unfixed/u)
+    // The two prompts agree: a defect outside the issue may be left, with why.
+    assert.match(found, /a defect outside the issue's scope/u)
+    assert.match(REVIEW_PROMPT, /a defect outside the issue's scope/u)
   })
 
   it("shows the report with a finding left unfixed, as the host reads it", async () => {
