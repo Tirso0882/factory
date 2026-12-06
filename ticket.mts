@@ -7,7 +7,12 @@ import { openSandbox, setUpSandbox } from "./environment.mts"
 import { type DiffSize, diffSizeText } from "./shared/diff-size.mts"
 import { type ResolvedFactory, limitText } from "./shared/factory.mts"
 import { SandboxSetupError } from "./shared/setup.mts"
-import { TicketFailure, isApiTrouble, stopRunFor } from "./shared/failures.mts"
+import {
+  TicketFailure,
+  errorSummary,
+  isApiTrouble,
+  stopRunFor,
+} from "./shared/failures.mts"
 import {
   clearInProgress,
   handToHuman,
@@ -176,7 +181,7 @@ export const ticketFailed = (
     error instanceof SandboxSetupError ||
     isApiTrouble(error)
   ) {
-    return { status: "interrupted", reason: String(error).split("\n")[0]! }
+    return { status: "interrupted", reason: errorSummary(error) }
   }
   // The comment is public, so it carries only the reasons written here and
   // the implementer's own blocked reason, never raw error output.

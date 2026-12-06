@@ -12,6 +12,19 @@ export class TicketFailure extends Error {}
 const head = (error: unknown) => String(error).slice(0, 500)
 
 /**
+ * An error in one line, for the run's summary: its first line, with the next
+ * one when the first ends in a colon, as an agent's "claude-code exited with
+ * code 1:" does before the reason. Further down is agent output.
+ */
+export const errorSummary = (error: unknown) => {
+  const [first = "", next = ""] = String(error).split("\n")
+  const lead = first.trimEnd()
+  return lead.endsWith(":") && next.trim() !== ""
+    ? `${lead} ${next.trim()}`
+    : first
+}
+
+/**
  * Trouble with the model API or the network, not with the ticket. Only the
  * start of the error is read: further down is agent output, and a ticket about
  * rate limits talks about 429s.

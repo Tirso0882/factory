@@ -18,6 +18,7 @@ import {
 } from "../../shared/answers.mts"
 import {
   TicketFailure,
+  errorSummary,
   isApiTrouble,
   stopRunFor,
 } from "../../shared/failures.mts"
@@ -266,7 +267,7 @@ export const updateFailed = (
     error instanceof SandboxSetupError ||
     isApiTrouble(error)
   ) {
-    return { status: "interrupted", reason: String(error).split("\n")[0]! }
+    return { status: "interrupted", reason: errorSummary(error) }
   }
   return { status: "failed", reason: publicReason(factory, error, deadline) }
 }

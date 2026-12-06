@@ -3,8 +3,8 @@
 // Sandcastle copies a session's transcript to the host when its run ends
 // normally. A run that is aborted, times out or throws leaves none, and the
 // sandbox's private home goes with the sandbox. So before a failed ticket's
-// sandbox closes, each session that never sent its `result` line is copied
-// from that home into the logs. A session the host resumes after API trouble
+// sandbox closes, each session that never sent its `result` line, or sent
+// one that reports an error, is copied from that home into the logs. A session the host resumes after API trouble
 // is read from the same place.
 
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -77,9 +77,11 @@ const keepSession = async (
 }
 
 /**
- * Copy the transcripts of the `sessions` that ended without a result line,
- * with their subagents', out of `box` into `logDir`. A session that ended
- * normally is Sandcastle's to capture. A copy that fails is logged, never
+ * Copy the transcripts of the `sessions` that ended without a result line, or
+ * with one that reports an error, with their subagents', out of `box` into
+ * `logDir`. A session that ended normally is Sandcastle's to capture; one that
+ * ended in an error, such as the subscription's limit, exits non-zero and
+ * Sandcastle keeps nothing. A copy that fails is logged, never
  * thrown: the error that stopped the run is the one that matters.
  */
 export const keepTranscripts = async (
@@ -88,8 +90,8 @@ export const keepTranscripts = async (
   logDir: string,
   branch: string
 ) => {
-  for (const { id, role, costUsd } of sessions) {
-    if (id === undefined || costUsd !== undefined) continue
+  for (const { id, role, costUsd, failed } of sessions) {
+    if (id === undefined || (costUsd !== undefined && !failed)) continue
     try {
       await keepSession(box, { id, role }, logDir, branch)
     } catch (error) {

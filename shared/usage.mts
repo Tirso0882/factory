@@ -17,6 +17,10 @@ export interface SessionUsage {
   /** Every model's tokens: input, output, and cache reads and writes. */
   readonly tokens?: number
   readonly models?: readonly string[]
+  /** True when its result line reports an error, such as the subscription's
+   *  limit: Claude Code then exits non-zero, and Sandcastle keeps no
+   *  transcript. */
+  readonly failed?: boolean
   /** The last rate limit event the session saw. */
   readonly rateLimit?: RateLimit
 }
@@ -38,6 +42,7 @@ type StreamFact =
       costUsd: number
       turns: number
       tokens: number
+      failed: boolean
       models: string[]
     }
   | { type: "rate-limit"; rateLimit: RateLimit }
@@ -120,6 +125,7 @@ const parseLine = (line: string): StreamFact | undefined => {
       turns: obj.num_turns,
       tokens: tokensOf(modelUsage),
       models: Object.keys(modelUsage),
+      failed: obj.is_error === true,
     }
   }
   const info = asObject(obj?.rate_limit_info)
@@ -215,6 +221,7 @@ export const createUsage = (log: (line: string) => void = console.log) => {
             delete resumed.turns
             delete resumed.tokens
             delete resumed.models
+            delete resumed.failed
             current = resumed
           } else {
             open().id = line.id
@@ -232,6 +239,8 @@ export const createUsage = (log: (line: string) => void = console.log) => {
         session.turns = line.turns
         session.tokens = line.tokens
         session.models = line.models
+        if (line.failed) session.failed = true
+        else delete session.failed
       }
     },
     sessions: (): readonly SessionUsage[] => all,
