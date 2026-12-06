@@ -103,6 +103,52 @@ describe("usage", () => {
     ])
   })
 
+  it("marks a session whose result line reports an error, such as the subscription's limit", () => {
+    const usage = createUsage(() => {})
+    feed(usage.record("#42", "reviewer", "reviewer #42"), [
+      init("a"),
+      JSON.stringify({
+        type: "result",
+        subtype: "success",
+        is_error: true,
+        api_error_status: 429,
+        num_turns: 3,
+        result: "You've hit your 5-hour limit · resets 9pm (Europe/Warsaw)",
+        session_id: "a",
+        total_cost_usd: 0.23,
+        modelUsage: {},
+      }),
+    ])
+    assert.deepEqual(usage.sessions(), [
+      {
+        subject: "#42",
+        role: "reviewer",
+        id: "a",
+        costUsd: 0.23,
+        turns: 3,
+        tokens: 0,
+        models: [],
+        failed: true,
+      },
+    ])
+  })
+
+  it("clears the error mark when a resumed session ends normally", () => {
+    const usage = createUsage(() => {})
+    const record = usage.record("#42", "implementer", "implementer #42")
+    feed(record, [
+      init("a"),
+      JSON.stringify({
+        type: "result",
+        is_error: true,
+        num_turns: 2,
+        total_cost_usd: 0.1,
+      }),
+    ])
+    feed(record, [init("a"), result("a", 0.4, 5)])
+    assert.equal(usage.sessions()[0]?.failed, undefined)
+  })
+
   it("counts a resumed session once, at its last totals", () => {
     const usage = createUsage(() => {})
     // The answer run resumes the work's session, and its result line counts

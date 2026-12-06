@@ -128,6 +128,28 @@ describe("keepTranscripts", () => {
     ])
   })
 
+  it("keeps a session whose result line reports an error, which Sandcastle doesn't capture", async () => {
+    const logDir = freshLogDir()
+    await keepTranscripts(
+      fakeSandbox({ "cccc-3333.jsonl": transcript }),
+      [
+        {
+          subject: "#110",
+          role: "reviewer",
+          id: "cccc-3333",
+          costUsd: 0.23,
+          turns: 3,
+          failed: true,
+        },
+      ],
+      logDir,
+      "factory/issue-110"
+    )
+    assert.deepEqual(readdirSync(logDir), [
+      "factory-issue-110-reviewer-cccc-3333.jsonl",
+    ])
+  })
+
   it("logs a copy that fails, and still copies the rest", async (t) => {
     const errors = t.mock.method(console, "error", () => {})
     const logDir = freshLogDir()
