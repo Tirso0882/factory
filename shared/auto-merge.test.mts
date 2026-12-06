@@ -323,8 +323,15 @@ describe("autoMergeSummary", () => {
   })
 
   it("names a finding left unfixed as the gate that held a pull request", () => {
+    const report: ReviewReport = {
+      ...MET,
+      unfixed: [
+        { finding: "The route has no rate limit.", reason: "Out of scope." },
+      ],
+    }
+    const step = autoMergeFor("squash", PR, { ...PASSING, report })
     assert.equal(
-      autoMergeSummary(42, { status: "held", gate: "1 finding left unfixed" }),
+      step.status === "held" ? autoMergeSummary(42, step) : step.status,
       "#42: left for you: 1 finding left unfixed"
     )
   })
