@@ -149,7 +149,9 @@ const closingLine = (issue: number) =>
  * closing `issue`: the writer's own notes from any such sections it has, then
  * `unfixed`, the findings the reviewer left unfixed, then `findings`, the
  * weakened checks the fix attempts left, which replace any the host listed
- * before. The host lists both itself, so no agent can leave them out.
+ * before. The host lists both itself, so no agent can leave them out. The
+ * unfixed findings come before the weakened checks so that a later pass,
+ * which has no report, reads them back as notes and keeps them.
  */
 const withPersonSection = (
   body: string,
