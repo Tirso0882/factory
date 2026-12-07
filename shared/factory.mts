@@ -1020,12 +1020,14 @@ const SECURITY_STEPS: readonly CheckStep[] = [
     // The sandbox has its own ~/.claude (the skill links), so look for a file
     // only the host's has. Then for folders the group or others can write:
     // swc won't run from under one, and a project shouldn't need a setup step
-    // to fix the home the factory made. A folder find can't look in fails it
+    // to fix the home the factory made. find -H looks in the home even if it's
+    // a link, but follows no link under it: the skill links point at folders
+    // the factory didn't make. A folder find can't look in fails the step
     // too, as what's under it goes unchecked, but not before the step names
     // every open folder it found.
     command: [
       'test ! -e "$HOME/.ssh" && test ! -e "$HOME/.claude/CLAUDE.md" && test ! -e "$HOME/.config/gh" && {',
-      "open=$(find \"$HOME\" -type d \\( -perm -020 -o -perm -002 \\) -exec printf '%s can be written by the group or others. Make it private with chmod go-w.\\n' {} +)",
+      "open=$(find -H \"$HOME\" -type d \\( -perm -020 -o -perm -002 \\) -exec printf '%s can be written by the group or others. Make it private with chmod go-w.\\n' {} +)",
       "scanned=$?",
       'test -z "$open" || printf \'%s\\n\' "$open"',
       'test "$scanned" -eq 0 && test -z "$open"',

@@ -434,15 +434,16 @@ describe("factory check's private-home step", () => {
   )
   if (step?.kind !== "command") throw new Error("no private-home step")
 
-  /** Run the step with `$HOME` at a fresh private folder `arrange` fills. The
-   *  home sits in a folder of its own, so `arrange` can put things beside it
-   *  too, at `join(home, "..")`. */
-  const run = (arrange: (home: string) => void) => {
+  /** Run the step with `$HOME` at a fresh private folder `arrange` fills, or
+   *  at a link to it if `linked`. The home sits in a folder of its own, so
+   *  `arrange` can put things beside it too, at `join(home, "..")`. */
+  const run = (arrange: (home: string) => void, { linked = false } = {}) => {
     const dir = mkdtempSync(join(tmpdir(), "private-home-"))
-    const home = join(dir, "home")
+    const home = join(dir, linked ? "link" : "home")
     try {
-      mkdirSync(home)
-      chmodSync(home, 0o700)
+      mkdirSync(join(dir, "home"))
+      chmodSync(join(dir, "home"), 0o700)
+      if (linked) symlinkSync(join(dir, "home"), home)
       arrange(home)
       const result = spawnSync("sh", ["-c", step.command], {
         env: { HOME: home, PATH: process.env["PATH"] },
@@ -494,6 +495,21 @@ describe("factory check's private-home step", () => {
     assert.equal(
       result.output,
       `${result.home}/.cache/x can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("looks in a home that is a link to a folder", () => {
+    const result = run(
+      (home) => {
+        mkdirSync(join(home, "shared"))
+        chmodSync(join(home, "shared"), 0o770)
+      },
+      { linked: true }
+    )
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home}/shared can be written by the group or others. Make it private with chmod go-w.\n`
     )
   })
 
