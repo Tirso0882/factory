@@ -72,9 +72,14 @@ export const envOutOfArgv = (
     sandboxHomedir: provider.sandboxHomedir,
     create: async (options) => {
       const handle = await create({ ...options, env: {} })
-      const written = await handle.exec(`umask 077 && cat > ${ENV_FILE}`, {
-        stdin: envFileText(options.env),
-      })
+      // bwrap() makes the home with the host's umask, so it can come out
+      // group-writable, and tools like swc refuse to run from under it.
+      const written = await handle.exec(
+        `chmod 700 "$HOME" && umask 077 && cat > ${ENV_FILE}`,
+        {
+          stdin: envFileText(options.env),
+        }
+      )
       if (written.exitCode !== 0) {
         await handle.close()
         throw new Error(
