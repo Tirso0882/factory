@@ -10,6 +10,12 @@
 //
 // seatbelt() needs none of this: it hands the env to `sandbox-exec` as its
 // environment, not as arguments.
+//
+// The same file keeps the home private (#97). bwrap() makes the home with the
+// host's umask, so it can come out group-writable, and tools like swc refuse
+// to run from under a home or a `~/.cache` anyone but the owner can write. So
+// the home is made 0700 when the file is written, and the file sets umask 077
+// for every command that sources it.
 
 import {
   type BindMountSandboxProvider,
@@ -63,7 +69,8 @@ const createOf = (provider: BindMountSandboxProvider): Create => {
 /**
  * `provider`, delivering the env Sandcastle gives it without passing a value
  * as a process argument. Every exec sources the env file, so the setup steps
- * and the agent see the same variables they would have through `env`.
+ * and the agent see the same variables they would have through `env`, and
+ * keep the sandbox's home, made 0700, private.
  */
 export const envOutOfArgv = (
   provider: BindMountSandboxProvider
@@ -76,7 +83,9 @@ export const envOutOfArgv = (
     create: async (options) => {
       const handle = await create({ ...options, env: {} })
       // bwrap() makes the home with the host's umask, so it can come out
-      // group-writable, and tools like swc refuse to run from under it.
+      // group-writable, and tools like swc refuse to run from under it. The
+      // file's own umask covers only the commands that source it, so this one
+      // sets its own, to write the file private.
       const written = await handle.exec(
         `chmod 700 "$HOME" && umask 077 && cat > ${ENV_FILE}`,
         {
