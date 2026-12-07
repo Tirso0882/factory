@@ -179,20 +179,43 @@ describe(
       assert.equal(result.stdout, "700\n700\n")
     })
 
-    it("passes factory check's private-home step, and fails it naming a folder the group can write", async () => {
-      const step = checkPlan({ checks: [], probes: [] }, { quick: true }).find(
-        (s) => s.name === "the home directory is private"
-      )
-      if (step?.kind !== "command") throw new Error("no private-home step")
-      const [fresh, shared] = await inBwrap({}, async (box) => [
-        await box.exec(step.command),
-        await box.exec(`mkdir -m 775 "$HOME/shared"\n${step.command}`),
+    const privateHome = checkPlan(
+      { checks: [], probes: [] },
+      { quick: true }
+    ).find((s) => s.name === "the home directory is private")
+    if (privateHome?.kind !== "command") {
+      throw new Error("no private-home step")
+    }
+
+    it("passes factory check's private-home step in a new sandbox", async () => {
+      const result = await inBwrap({}, (box) => box.exec(privateHome.command))
+      assert.equal(result.exitCode, 0, result.stdout + result.stderr)
+    })
+
+    it("fails factory check's private-home step, naming a home or a folder the group or others can write", async () => {
+      const results = await inBwrap({}, async (box) => [
+        await box.exec(`chmod 770 "$HOME"\n${privateHome.command}`),
+        await box.exec(`chmod 707 "$HOME"\n${privateHome.command}`),
+        await box.exec(
+          `chmod 700 "$HOME" && mkdir -m 775 "$HOME/shared"\n${privateHome.command}`
+        ),
       ])
-      assert.equal(fresh.exitCode, 0, fresh.stdout + fresh.stderr)
-      assert.notEqual(shared.exitCode, 0)
-      assert.equal(
-        shared.stdout,
-        "/home/agent/shared can be written by the group or others. Make it private with chmod go-w.\n"
+      assert.deepEqual(
+        results.map((r) => [r.exitCode, r.stdout]),
+        [
+          [
+            1,
+            "/home/agent can be written by the group or others. Make it private with chmod go-w.\n",
+          ],
+          [
+            1,
+            "/home/agent can be written by the group or others. Make it private with chmod go-w.\n",
+          ],
+          [
+            1,
+            "/home/agent/shared can be written by the group or others. Make it private with chmod go-w.\n",
+          ],
+        ]
       )
     })
 
