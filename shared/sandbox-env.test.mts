@@ -18,6 +18,7 @@ import {
   createSandbox,
 } from "@ai-hero/sandcastle"
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap"
+import { checkPlan } from "./factory.mts"
 import { envOutOfArgv } from "./sandbox-env.mts"
 import { tempRepo, withoutBwrap } from "./test-repo.mts"
 
@@ -176,6 +177,23 @@ describe(
       )
       assert.equal(result.exitCode, 0, result.stderr)
       assert.equal(result.stdout, "700\n700\n")
+    })
+
+    it("passes factory check's private-home step, and fails it naming a folder the group can write", async () => {
+      const step = checkPlan({ checks: [], probes: [] }, { quick: true }).find(
+        (s) => s.name === "the home directory is private"
+      )
+      if (step?.kind !== "command") throw new Error("no private-home step")
+      const [fresh, shared] = await inBwrap({}, async (box) => [
+        await box.exec(step.command),
+        await box.exec(`mkdir -m 775 "$HOME/shared"\n${step.command}`),
+      ])
+      assert.equal(fresh.exitCode, 0, fresh.stdout + fresh.stderr)
+      assert.notEqual(shared.exitCode, 0)
+      assert.equal(
+        shared.stdout,
+        "/home/agent/shared can be written by the group or others. Make it private with chmod go-w.\n"
+      )
     })
 
     it("keeps a canary out of every process's cmdline while the sandbox runs", async () => {

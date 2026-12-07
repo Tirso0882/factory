@@ -1018,9 +1018,14 @@ const SECURITY_STEPS: readonly CheckStep[] = [
     kind: "command",
     name: "the home directory is private",
     // The sandbox has its own ~/.claude (the skill links), so look for a file
-    // only the host's has.
-    command:
-      'test ! -e "$HOME/.ssh" && test ! -e "$HOME/.claude/CLAUDE.md" && test ! -e "$HOME/.config/gh"',
+    // only the host's has. Then for folders the group or others can write:
+    // swc won't run from under one, and a project shouldn't need a setup step
+    // to fix the home the factory made.
+    command: [
+      'test ! -e "$HOME/.ssh" && test ! -e "$HOME/.claude/CLAUDE.md" && test ! -e "$HOME/.config/gh" &&',
+      'open=$(find "$HOME" -type d \\( -perm -020 -o -perm -002 \\)) &&',
+      "{ test -z \"$open\" || { printf '%s\\n' \"$open\" | sed 's/$/ can be written by the group or others. Make it private with chmod go-w./'; false; }; }",
+    ].join("\n"),
   },
   {
     kind: "command",

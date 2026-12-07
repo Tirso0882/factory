@@ -1,4 +1,14 @@
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, it } from "node:test"
 import {
   checkPlan,
@@ -414,6 +424,71 @@ describe("checkPlan", () => {
       "the repo's .env is not in the worktree",
       "no host secret or canary reaches the sandbox",
     ])
+  })
+})
+
+describe("factory check's private-home step", () => {
+  const step = checkPlan(resolveFactory({}, host), { quick: true }).find(
+    (s) => s.name === "the home directory is private"
+  )
+  if (step?.kind !== "command") throw new Error("no private-home step")
+
+  /** Run the step with `$HOME` at a fresh folder `arrange` fills, under the
+   *  umask the sandbox's env file sets. */
+  const run = (arrange: (home: string) => void) => {
+    const home = mkdtempSync(join(tmpdir(), "private-home-"))
+    try {
+      arrange(home)
+      const result = spawnSync("sh", ["-c", `umask 077\n${step.command}`], {
+        env: { HOME: home, PATH: process.env["PATH"] },
+        encoding: "utf8",
+      })
+      return {
+        home,
+        exitCode: result.status,
+        output: `${result.stdout}${result.stderr}`,
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  }
+
+  it("passes a private home", () => {
+    const result = run((home) =>
+      mkdirSync(join(home, ".cache"), { mode: 0o700 })
+    )
+    assert.equal(result.exitCode, 0, result.output)
+    assert.equal(result.output, "")
+  })
+
+  it("fails a home the group can write, naming it", () => {
+    const result = run((home) => chmodSync(home, 0o770))
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home} can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("fails a folder under the home that others can write, naming only it", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, ".cache/x"), { recursive: true, mode: 0o700 })
+      mkdirSync(join(home, ".cache/y"), { mode: 0o700 })
+      chmodSync(join(home, ".cache/x"), 0o707)
+    })
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home}/.cache/x can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("doesn't count a file others can write, only folders", () => {
+    const result = run((home) => {
+      writeFileSync(join(home, "notes"), "")
+      chmodSync(join(home, "notes"), 0o666)
+    })
+    assert.equal(result.exitCode, 0, result.output)
   })
 })
 
