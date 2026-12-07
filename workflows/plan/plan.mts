@@ -1,22 +1,54 @@
-// Phase 1: the planner picks the tickets that can be built side by side now.
+// Phase 1: the planner picks the tickets that can be built side by side now,
+// and sends back those the factory can't verify or decide.
 
 import { join } from "node:path"
 import * as sandcastle from "@ai-hero/sandcastle"
 import { z } from "zod"
 import { sandbox } from "../../environment.mts"
 import { agentFor, failAtCap } from "../../shared/agents.mts"
-import type { ResolvedFactory } from "../../shared/factory.mts"
+import type { ResolvedFactory, ResolvedNames } from "../../shared/factory.mts"
 import { sessionLogging } from "../../shared/usage.mts"
 import { withRetry } from "../../shared/failures.mts"
-import { openFactoryPullRequests } from "../../shared/github.mts"
+import { openFactoryPullRequests, sendBack } from "../../shared/github.mts"
 import type { Ticket } from "../../shared/tickets.mts"
 import { deleteBranch } from "../../shared/host.mts"
 
-const planSchema = z.object({
+/** What the planner answers in its `<plan>` tags. */
+export const planSchema = z.object({
   issues: z.array(z.object({ number: z.number().int() })),
+  // A plan from before tickets could be sent back still reads.
+  sendBack: z
+    .array(z.object({ number: z.number().int(), reason: z.string().min(1) }))
+    .default([]),
 })
 
-/** The tickets that can be built side by side now. */
+export type Plan = z.infer<typeof planSchema>
+
+/**
+ * Send back the tickets the plan sends back, and return those it chose to
+ * build. A ticket the plan both chooses and sends back isn't built, and an
+ * issue that isn't one of `tickets` is left alone.
+ */
+export const followPlan = (
+  names: ResolvedNames,
+  tickets: readonly Ticket[],
+  { issues, sendBack: sentBack }: Plan
+) => {
+  const reasons = new Map(sentBack.map((s) => [s.number, s.reason]))
+  for (const ticket of tickets) {
+    const reason = reasons.get(ticket.number)
+    if (reason === undefined) continue
+    console.log(
+      `  #${ticket.number}: sent back, ${names.needsInfoLabel}: ${reason}`
+    )
+    sendBack(names, ticket, reason)
+  }
+  const chosen = new Set(issues.map((i) => i.number))
+  return tickets.filter((t) => chosen.has(t.number) && !reasons.has(t.number))
+}
+
+/** The tickets that can be built side by side now. The planner's other
+ *  tickets wait, or go back to their author. */
 export const plan = async (
   factory: ResolvedFactory,
   tickets: Ticket[],
@@ -70,8 +102,7 @@ export const plan = async (
         })
       )
     )
-    const chosen = new Set(result.output.issues.map((i) => i.number))
-    return tickets.filter((t) => chosen.has(t.number))
+    return followPlan(names, tickets, result.output)
   } finally {
     deleteBranch(names.plannerBranch)
   }
