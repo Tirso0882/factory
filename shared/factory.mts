@@ -49,6 +49,8 @@ export type Names = {
   baseBranch: string
   readyLabel: string
   humanLabel: string
+  /** On a ticket the planner sent back, in place of the ready label. */
+  needsInfoLabel: string
   prLabel: string
   /** On a ticket or pull request while a run works on it. */
   inProgressLabel: string
@@ -479,6 +481,7 @@ const DEFAULT_NAMES: Names = {
   baseBranch: "main",
   readyLabel: "ready-for-agent",
   humanLabel: "ready-for-human",
+  needsInfoLabel: "needs-info",
   prLabel: "factory",
   inProgressLabel: "factory:in-progress",
   branchPrefix: "factory/issue-",
