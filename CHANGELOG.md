@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.13](https://github.com/Tirso0882/factory/compare/v0.1.12...v0.1.13) (2026-12-07)
+
+
+### Features
+
+* **auto-merge:** hold auto-merge while the reviewer left findings unfixed ([#122](https://github.com/Tirso0882/factory/issues/122)) ([647072c](https://github.com/Tirso0882/factory/commit/647072ceaeaebe4d813cefd7cece2cc8896ed342))
+* **review:** have the reviewer fix the defects it finds and list what it leaves unfixed in the pull request ([#118](https://github.com/Tirso0882/factory/issues/118)) ([6599225](https://github.com/Tirso0882/factory/commit/6599225ec7e42ea616ba4f65d0d47636c3c92878))
+
 ## [0.1.12](https://github.com/Tirso0882/factory/compare/v0.1.11...v0.1.12) (2026-12-06)
 
 
