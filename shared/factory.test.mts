@@ -451,9 +451,13 @@ describe("factory check's private-home step", () => {
       return {
         home,
         exitCode: result.status,
+        stdout: result.stdout,
+        stderr: result.stderr,
         output: `${result.stdout}${result.stderr}`,
       }
     } finally {
+      // So a folder a test locked can be removed.
+      spawnSync("chmod", ["-R", "u+rwx", dir])
       rmSync(dir, { recursive: true, force: true })
     }
   }
@@ -464,6 +468,11 @@ describe("factory check's private-home step", () => {
     )
     assert.equal(result.exitCode, 0, result.output)
     assert.equal(result.output, "")
+  })
+
+  it("fails a home that holds the host's ~/.ssh", () => {
+    const result = run((home) => mkdirSync(join(home, ".ssh")))
+    assert.equal(result.exitCode, 1)
   })
 
   it("fails a home the group can write, naming it", () => {
@@ -485,6 +494,45 @@ describe("factory check's private-home step", () => {
     assert.equal(
       result.output,
       `${result.home}/.cache/x can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("still names a folder others can write beside one it can't look in", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, "locked"))
+      chmodSync(join(home, "locked"), 0o000)
+      mkdirSync(join(home, "shared"))
+      chmodSync(join(home, "shared"), 0o777)
+    })
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.stdout,
+      `${result.home}/shared can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it(
+    "fails a home with a folder it can't look in, naming it",
+    { skip: process.getuid?.() === 0 && "root can look in any folder" },
+    () => {
+      const result = run((home) => {
+        mkdirSync(join(home, "locked"))
+        chmodSync(join(home, "locked"), 0o000)
+      })
+      assert.equal(result.exitCode, 1)
+      assert.match(result.stderr, /\/home\/locked'?: Permission denied/)
+    }
+  )
+
+  it("names a folder with a space or a line break in its name whole", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, "a b\nc"))
+      chmodSync(join(home, "a b\nc"), 0o770)
+    })
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home}/a b\nc can be written by the group or others. Make it private with chmod go-w.\n`
     )
   })
 
