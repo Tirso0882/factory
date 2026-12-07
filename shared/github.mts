@@ -426,28 +426,29 @@ export const sendBack = (
   names: ResolvedNames,
   ticket: Ticket,
   reason: string
-) => {
-  // The needs-info label first: if a later call fails, the ticket keeps both
-  // labels rather than neither.
-  relabel(ticket.number, {
-    add: [names.needsInfoLabel],
-    remove: [names.readyLabel],
+) =>
+  onHost(`Sending #${ticket.number} back to ${names.needsInfoLabel}`, () => {
+    // The needs-info label first: if a later call fails, the ticket keeps both
+    // labels rather than neither.
+    relabel(ticket.number, {
+      add: [names.needsInfoLabel],
+      remove: [names.readyLabel],
+    })
+    host(
+      "gh",
+      [
+        "issue",
+        "comment",
+        String(ticket.number),
+        "--repo",
+        REPO,
+        "--body-file",
+        "-",
+      ],
+      [
+        "The factory's planner sent this ticket back before building it.",
+        `**Why:** ${reason}`,
+        `To give it back, change the ticket, then swap \`${names.needsInfoLabel}\` for \`${names.readyLabel}\`.`,
+      ].join("\n\n")
+    )
   })
-  host(
-    "gh",
-    [
-      "issue",
-      "comment",
-      String(ticket.number),
-      "--repo",
-      REPO,
-      "--body-file",
-      "-",
-    ],
-    [
-      "The factory's planner sent this ticket back before building it.",
-      `**Why:** ${reason}`,
-      `To give it back, change the ticket, then swap \`${names.needsInfoLabel}\` for \`${names.readyLabel}\`.`,
-    ].join("\n\n")
-  )
-}

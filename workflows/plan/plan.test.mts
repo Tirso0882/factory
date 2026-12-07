@@ -8,7 +8,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { after, beforeEach, describe, it } from "node:test"
+import { after, afterEach, beforeEach, describe, it } from "node:test"
 import { resolveFactory } from "../../shared/factory.mts"
 import { fakeHost } from "../../shared/fake-host.mts"
 import type { Ticket } from "../../shared/tickets.mts"
@@ -80,16 +80,17 @@ describe("following the plan", () => {
   after(() =>
     dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true }))
   )
+  let bin: string
   let log: string
   const path = process.env["PATH"]
-  after(() => {
+  afterEach(() => {
     process.env["PATH"] = path
   })
 
   // GitHub, faked at its edge: gh logs each call and what it read, and
   // answers nothing.
   beforeEach(() => {
-    const bin = realpathSync(mkdtempSync(join(tmpdir(), "factory-plan-")))
+    bin = realpathSync(mkdtempSync(join(tmpdir(), "factory-plan-")))
     dirs.push(bin)
     log = join(bin, "calls.log")
     writeFileSync(log, "")
@@ -146,6 +147,22 @@ describe("following the plan", () => {
       [42]
     )
     assert.equal(calls(), "")
+  })
+
+  it("names the ticket it was sending back when GitHub fails", () => {
+    writeFileSync(
+      join(bin, "gh"),
+      `#!/bin/sh\necho "gh: Bad Gateway (HTTP 502)" >&2\nexit 1\n`,
+      { mode: 0o755 }
+    )
+    assert.throws(
+      () =>
+        followPlan(names, [ticket(57), ticket(252)], {
+          issues: [{ number: 57 }],
+          sendBack: [{ number: 252, reason: "Upgrading is your call." }],
+        }),
+      /Sending #252 back to question failed/u
+    )
   })
 
   it("builds what it chose when nothing is sent back, and calls no gh", () => {
