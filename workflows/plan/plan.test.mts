@@ -56,6 +56,22 @@ describe("the planner's plan", () => {
     assert.throws(() =>
       planSchema.parse({ issues: [], sendBack: [{ number: 252, reason: "" }] })
     )
+    assert.throws(() =>
+      planSchema.parse({
+        issues: [],
+        sendBack: [{ number: 252, reason: " \n\t" }],
+      })
+    )
+  })
+
+  it("reads a reason without the blank lines around it", () => {
+    const plan = planSchema.parse({
+      issues: [],
+      sendBack: [{ number: 252, reason: "\n  Upgrading is your call.\n" }],
+    })
+    assert.deepEqual(plan.sendBack, [
+      { number: 252, reason: "Upgrading is your call." },
+    ])
   })
 })
 

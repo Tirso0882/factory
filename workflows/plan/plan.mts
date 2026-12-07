@@ -18,7 +18,13 @@ export const planSchema = z.object({
   issues: z.array(z.object({ number: z.number().int() })),
   // A plan from before tickets could be sent back still reads.
   sendBack: z
-    .array(z.object({ number: z.number().int(), reason: z.string().min(1) }))
+    .array(
+      z.object({
+        number: z.number().int(),
+        // Blank space alone would post an empty reason on the issue.
+        reason: z.string().trim().min(1),
+      })
+    )
     .default([]),
 })
 
