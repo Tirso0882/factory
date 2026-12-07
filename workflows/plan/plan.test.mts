@@ -144,3 +144,34 @@ describe("following the plan", () => {
     assert.equal(calls(), "")
   })
 })
+
+describe("the plan prompt", () => {
+  const prompt = readFileSync(join(import.meta.dirname, "prompt.md"), "utf8")
+  const section = (title: string) =>
+    prompt.split(`# ${title}\n`)[1]?.split(/^# /mu)[0] ?? ""
+
+  it("sends back a ticket that needs a person's decision, such as a dependency upgrade", () => {
+    const sendBack = section("SENDING A TICKET BACK")
+    assert.match(sendBack, /decision/u)
+    assert.match(sendBack, /eslint-config-next/u)
+    assert.match(sendBack, /Next 16/u)
+  })
+
+  it("sends back a criterion only a person watching a real run can check, with a testable version", () => {
+    const sendBack = section("SENDING A TICKET BACK")
+    assert.match(sendBack, /run the factory on a real repo and check the body/u)
+    assert.match(sendBack, /suggest/iu)
+  })
+
+  it("keeps a ticket whose criterion only needs Docker, a browser or a service the sandbox lacks", () => {
+    const sendBack = section("SENDING A TICKET BACK")
+    assert.match(sendBack, /Docker, a browser or a service/u)
+    assert.match(sendBack, /Not verified/u)
+  })
+
+  it("shows a plan that sends a ticket back, with its reason", () => {
+    const output = section("OUTPUT")
+    const plan = /<plan>\n(.*)\n<\/plan>/u.exec(output)?.[1] ?? "{}"
+    assert.equal(planSchema.parse(JSON.parse(plan)).sendBack.length, 1)
+  })
+})
