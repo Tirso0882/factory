@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -433,13 +434,17 @@ describe("factory check's private-home step", () => {
   )
   if (step?.kind !== "command") throw new Error("no private-home step")
 
-  /** Run the step with `$HOME` at a fresh folder `arrange` fills, under the
-   *  umask the sandbox's env file sets. */
+  /** Run the step with `$HOME` at a fresh private folder `arrange` fills. The
+   *  home sits in a folder of its own, so `arrange` can put things beside it
+   *  too, at `join(home, "..")`. */
   const run = (arrange: (home: string) => void) => {
-    const home = mkdtempSync(join(tmpdir(), "private-home-"))
+    const dir = mkdtempSync(join(tmpdir(), "private-home-"))
+    const home = join(dir, "home")
     try {
+      mkdirSync(home)
+      chmodSync(home, 0o700)
       arrange(home)
-      const result = spawnSync("sh", ["-c", `umask 077\n${step.command}`], {
+      const result = spawnSync("sh", ["-c", step.command], {
         env: { HOME: home, PATH: process.env["PATH"] },
         encoding: "utf8",
       })
@@ -449,7 +454,7 @@ describe("factory check's private-home step", () => {
         output: `${result.stdout}${result.stderr}`,
       }
     } finally {
-      rmSync(home, { recursive: true, force: true })
+      rmSync(dir, { recursive: true, force: true })
     }
   }
 
@@ -487,6 +492,24 @@ describe("factory check's private-home step", () => {
     const result = run((home) => {
       writeFileSync(join(home, "notes"), "")
       chmodSync(join(home, "notes"), 0o666)
+    })
+    assert.equal(result.exitCode, 0, result.output)
+  })
+
+  it("doesn't count a folder the group and others can read and enter but not write", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, ".cache"))
+      chmodSync(join(home, ".cache"), 0o755)
+    })
+    assert.equal(result.exitCode, 0, result.output)
+  })
+
+  it("doesn't follow a link out of the home, as the skill links are, to a folder others can write", () => {
+    const result = run((home) => {
+      const outside = join(home, "../skills")
+      mkdirSync(outside)
+      chmodSync(outside, 0o777)
+      symlinkSync(outside, join(home, "skills"))
     })
     assert.equal(result.exitCode, 0, result.output)
   })
