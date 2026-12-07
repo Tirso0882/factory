@@ -29,8 +29,11 @@ const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
  *  given; sourcing them from the file would reverse that. */
 const SANDBOX_OWNED = new Set(["PATH", "HOME", "TMPDIR"])
 
-/** `env` as a file of `export` lines a POSIX shell can source. */
+/** `env` as a file of `export` lines a POSIX shell can source. It sets
+ *  umask 077 first: every command sources it, so each folder a setup step, an
+ *  agent or a tool makes in the home is private, as swc wants `~/.cache`. */
 const envFileText = (env: Record<string, string>) =>
+  "umask 077\n" +
   Object.entries(env)
     .filter(([name]) => !SANDBOX_OWNED.has(name))
     .map(([name, value]) => {

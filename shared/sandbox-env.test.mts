@@ -120,6 +120,18 @@ describe("envOutOfArgv", () => {
     assert.equal(mode, 0o700)
   })
 
+  it("keeps a folder a command makes under the home private", async () => {
+    const { provider } = fakeProvider({})
+    const modes = await inSandbox(envOutOfArgv(provider), async (box) => {
+      await box.exec(`mkdir -p "$HOME/.cache/x"`)
+      const home = (await box.exec(`printf '%s' "$HOME"`)).stdout
+      return [".cache", ".cache/x"].map(
+        (dir) => statSync(join(home, dir)).mode & 0o777
+      )
+    })
+    assert.deepEqual(modes, [0o700, 0o700])
+  })
+
   it("keeps the command's own stdin and exit code", async () => {
     const { provider } = fakeProvider({})
     const result = await inSandbox(envOutOfArgv(provider), (box) =>
@@ -154,6 +166,16 @@ describe(
       const result = await inBwrap({}, (box) => box.exec(`stat -c %a "$HOME"`))
       assert.equal(result.exitCode, 0, result.stderr)
       assert.equal(result.stdout, "700\n")
+    })
+
+    it("keeps a folder a command makes under the home private", async () => {
+      const result = await inBwrap({}, (box) =>
+        box.exec(
+          `mkdir -p "$HOME/.cache/x" && stat -c %a "$HOME/.cache" "$HOME/.cache/x"`
+        )
+      )
+      assert.equal(result.exitCode, 0, result.stderr)
+      assert.equal(result.stdout, "700\n700\n")
     })
 
     it("keeps a canary out of every process's cmdline while the sandbox runs", async () => {
