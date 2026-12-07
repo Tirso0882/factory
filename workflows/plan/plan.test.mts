@@ -202,6 +202,11 @@ describe("the plan prompt", () => {
     assert.match(sendBack, /Not verified/u)
   })
 
+  it("keeps a ticket that waits for another ticket's decision", () => {
+    const sendBack = section("SENDING A TICKET BACK")
+    assert.match(sendBack, /waits for another ticket/u)
+  })
+
   it("shows a plan that sends a ticket back, with its reason", () => {
     const output = section("OUTPUT")
     const plan = /<plan>\n(.*)\n<\/plan>/u.exec(output)?.[1] ?? "{}"

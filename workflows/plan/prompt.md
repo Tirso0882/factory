@@ -39,7 +39,7 @@ A ticket the factory can't decide or verify goes back to the person who wrote it
 - it needs a decision the ticket doesn't make, such as a dependency upgrade or a choice between designs. For example, a ticket asks for `eslint-config-next`'s flat export, which the installed version doesn't have: the only way there is upgrading to Next 16, and that's a person's call. Name the decision and the options.
 - one of its acceptance criteria can only be checked by a person watching a real run, and the ticket could have said it as something a test checks. For example, a criterion that says "run the factory on a real repo and check the body" of the pull request: a test of the code that writes the body checks the same thing. Suggest the testable version in your reason.
 
-Don't send a ticket back only because a criterion needs Docker, a browser or a service the sandbox lacks. The implementer builds it and lists that criterion under **Not verified**, or CI checks it.
+Don't send a ticket back only because a criterion needs Docker, a browser or a service the sandbox lacks. The implementer builds it and lists that criterion under **Not verified**, or CI checks it. Nor send back a ticket that waits for another ticket or an in-flight pull request to make its decision: it waits, as above.
 
 A ticket you send back isn't one you choose.
 
