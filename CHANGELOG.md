@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.14](https://github.com/Tirso0882/factory/compare/v0.1.13...v0.1.14) (2026-12-08)
+
+
+### Features
+
+* narrow the reviewer to spec, correctness and safety ([#67](https://github.com/Tirso0882/factory/issues/67)) ([#90](https://github.com/Tirso0882/factory/issues/90)) ([8c32e25](https://github.com/Tirso0882/factory/commit/8c32e259712519b4a0c3252fce879258955bca0f))
+* **plan:** send back a ticket the factory can't verify or decide ([#123](https://github.com/Tirso0882/factory/issues/123)) ([62f7993](https://github.com/Tirso0882/factory/commit/62f7993b645b24de8839faaca8bd45f324cb302f))
+* **review:** narrow the reviewer's fixes to spec, standards, correctness and safety ([#67](https://github.com/Tirso0882/factory/issues/67)) ([8c32e25](https://github.com/Tirso0882/factory/commit/8c32e259712519b4a0c3252fce879258955bca0f))
+
+
+### Bug Fixes
+
+* **sandbox:** give every sandbox a private home, so tools like swc accept it ([#124](https://github.com/Tirso0882/factory/issues/124)) ([8c423ad](https://github.com/Tirso0882/factory/commit/8c423ad76492c03a9f9c73700c788d53ee2e8d84))
+
 ## [0.1.13](https://github.com/Tirso0882/factory/compare/v0.1.12...v0.1.13) (2026-12-07)
 
 
