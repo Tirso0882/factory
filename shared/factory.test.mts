@@ -1,4 +1,15 @@
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, it } from "node:test"
 import {
   checkPlan,
@@ -414,6 +425,157 @@ describe("checkPlan", () => {
       "the repo's .env is not in the worktree",
       "no host secret or canary reaches the sandbox",
     ])
+  })
+})
+
+describe("factory check's private-home step", () => {
+  const step = checkPlan(resolveFactory({}, host), { quick: true }).find(
+    (s) => s.name === "the home directory is private"
+  )
+  if (step?.kind !== "command") throw new Error("no private-home step")
+
+  /** Run the step with `$HOME` at a fresh private folder `arrange` fills, or
+   *  at a link to it if `linked`. The home sits in a folder of its own, so
+   *  `arrange` can put things beside it too, at `join(home, "..")`. */
+  const run = (arrange: (home: string) => void, { linked = false } = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), "private-home-"))
+    const home = join(dir, linked ? "link" : "home")
+    try {
+      mkdirSync(join(dir, "home"))
+      chmodSync(join(dir, "home"), 0o700)
+      if (linked) symlinkSync(join(dir, "home"), home)
+      arrange(home)
+      const result = spawnSync("sh", ["-c", step.command], {
+        env: { HOME: home, PATH: process.env["PATH"] },
+        encoding: "utf8",
+      })
+      return {
+        home,
+        exitCode: result.status,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        output: `${result.stdout}${result.stderr}`,
+      }
+    } finally {
+      // So a folder a test locked can be removed.
+      spawnSync("chmod", ["-R", "u+rwx", dir])
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("passes a private home", () => {
+    const result = run((home) =>
+      mkdirSync(join(home, ".cache"), { mode: 0o700 })
+    )
+    assert.equal(result.exitCode, 0, result.output)
+    assert.equal(result.output, "")
+  })
+
+  it("fails a home that holds the host's ~/.ssh", () => {
+    const result = run((home) => mkdirSync(join(home, ".ssh")))
+    assert.equal(result.exitCode, 1)
+  })
+
+  it("fails a home the group can write, naming it", () => {
+    const result = run((home) => chmodSync(home, 0o770))
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home} can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("fails a folder under the home that others can write, naming only it", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, ".cache/x"), { recursive: true, mode: 0o700 })
+      mkdirSync(join(home, ".cache/y"), { mode: 0o700 })
+      chmodSync(join(home, ".cache/x"), 0o707)
+    })
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home}/.cache/x can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("looks in a home that is a link to a folder", () => {
+    const result = run(
+      (home) => {
+        mkdirSync(join(home, "shared"))
+        chmodSync(join(home, "shared"), 0o770)
+      },
+      { linked: true }
+    )
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home}/shared can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("still names a folder others can write beside one it can't look in", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, "locked"))
+      chmodSync(join(home, "locked"), 0o000)
+      mkdirSync(join(home, "shared"))
+      chmodSync(join(home, "shared"), 0o777)
+    })
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.stdout,
+      `${result.home}/shared can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it(
+    "fails a home with a folder it can't look in, naming it",
+    { skip: process.getuid?.() === 0 && "root can look in any folder" },
+    () => {
+      const result = run((home) => {
+        mkdirSync(join(home, "locked"))
+        chmodSync(join(home, "locked"), 0o000)
+      })
+      assert.equal(result.exitCode, 1)
+      assert.match(result.stderr, /\/home\/locked'?: Permission denied/)
+    }
+  )
+
+  it("names a folder with a space or a line break in its name whole", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, "a b\nc"))
+      chmodSync(join(home, "a b\nc"), 0o770)
+    })
+    assert.equal(result.exitCode, 1)
+    assert.equal(
+      result.output,
+      `${result.home}/a b\nc can be written by the group or others. Make it private with chmod go-w.\n`
+    )
+  })
+
+  it("doesn't count a file others can write, only folders", () => {
+    const result = run((home) => {
+      writeFileSync(join(home, "notes"), "")
+      chmodSync(join(home, "notes"), 0o666)
+    })
+    assert.equal(result.exitCode, 0, result.output)
+  })
+
+  it("doesn't count a folder the group and others can read and enter but not write", () => {
+    const result = run((home) => {
+      mkdirSync(join(home, ".cache"))
+      chmodSync(join(home, ".cache"), 0o755)
+    })
+    assert.equal(result.exitCode, 0, result.output)
+  })
+
+  it("doesn't follow a link out of the home, as the skill links are, to a folder others can write", () => {
+    const result = run((home) => {
+      const outside = join(home, "../skills")
+      mkdirSync(outside)
+      chmodSync(outside, 0o777)
+      symlinkSync(outside, join(home, "skills"))
+    })
+    assert.equal(result.exitCode, 0, result.output)
   })
 })
 
