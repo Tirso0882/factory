@@ -40,6 +40,7 @@ describe("resolveFactory", () => {
       baseRef: "origin/main",
       readyLabel: "ready-for-agent",
       humanLabel: "ready-for-human",
+      needsInfoLabel: "needs-info",
       prLabel: "factory",
       inProgressLabel: "factory:in-progress",
       branchPrefix: "factory/issue-",
@@ -226,6 +227,14 @@ describe("resolveFactory", () => {
     const { names } = resolveFactory({ names: { prLabel: "bot" } }, host)
     assert.equal(names.prLabel, "bot")
     assert.equal(names.readyLabel, "ready-for-agent")
+  })
+
+  it("sends a ticket back under the needs-info label the config sets", () => {
+    const { names } = resolveFactory(
+      { names: { needsInfoLabel: "question" } },
+      host
+    )
+    assert.equal(names.needsInfoLabel, "question")
   })
 
   it("overrides one role's effort and keeps its model", () => {

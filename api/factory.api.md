@@ -109,6 +109,7 @@ export type Names = {
     baseBranch: string;
     readyLabel: string;
     humanLabel: string;
+    needsInfoLabel: string;
     prLabel: string;
     inProgressLabel: string;
     branchPrefix: string;
